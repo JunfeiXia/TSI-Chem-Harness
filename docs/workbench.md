@@ -1,0 +1,139 @@
+# P4 · 化学智能与交互工作台
+
+用四种酯走一遍从结构检索到人工评审的流程。每个目标提供三组前体假设。工作台把工艺交接、设备适配、合规材料、批次谱系和设备排程放在同一份报告里，方便追查一条候选为什么没有进入排序。
+
+**所有评审均为只读演练。** 分子结构由 RDKit 计算，工艺和设备档案、批次与成本等指标均为虚构。结构假设未经实验验证，报告始终保留 `synthetic: true` 和 `authorized: false`。
+
+## 启动与导出
+
+进入含 `package.json` 的仓库根目录，使用 Node.js 24.9.0 或更高版本。内置案例只需要 Node.js 和 npm，无需模型密钥、DeepSeek Harness 宿主、Python 或外部数据库。
+
+```sh
+npm run workbench
+```
+
+在浏览器打开 [http://127.0.0.1:4196/](http://127.0.0.1:4196/)，按 Ctrl+C 停止服务。端口被占用时运行 `npm run workbench -- --port 4197`，使用终端打印的新地址。服务只监听本机回环地址，请保留地址中的 `127.0.0.1`。
+
+| 希望保留的内容 | 操作 | 结果 |
+|---|---|---|
+| 可交互的全部演练 | 运行 `npm run workbench -- --export workbench.html` | 新建一个可直接打开的 HTML 文件，遇到同名文件会停止。可离线切换全部案例、追溯证据和导出报告。结构检索仅支持内置目录 |
+| 本次比较结果 | 在页面选择「导出报告」 | 下载当前目标、产线和偏好的 JSON，包含三条候选及其检查明细。例如 `TSI-BA-original-balanced.json`。本机查询内容不会写进报告 |
+
+## 用乙酸苄酯复核一次排序
+
+1. 在「路线比较」保留默认的乙酸苄酯、原产线和综合偏好。路线 A 得 65.8 分，路线 B 得 61.2 分。点选表格行查看对应的前体组合。点分子图可核对分子式、平均摩尔质量、SMILES 与 InChIKey。
+2. 选择路线 C，打开「查看缺口清单」。装置档案中同时存在认可与否决记录。点击关联证据卡后展开记录编号，可查看原始演练数据。即使 C 的三项指数都很低，明确否决仍使它退出排序。
+3. 切到「周期」。B 变为 71.9 分，排在 A 的 54.4 分之前。偏好只改变权重，C 的合规冲突仍然保留。
+4. 切到「模拟换线」，在「合规评审」对照产线配置、路径、排口及排程版本。旧记录保留原范围，三条路线各有 22 项待核，排序为空。原产线的否决记录超出新范围也不能据此推定新产线已获认可。
+5. 在「批次谱系」点批次追查上下游与回收复核状态。在「设备排程」点任务查看占用时隙和共享负荷，峰值计入外部预占。设备能力覆盖和时隙可用性分开检查。切回「原产线」可回看原结论。
+
+「证据库」随当前路线切换，支持按类别、批号、方法或编号检索。每条路线有九张演练卡，覆盖结构、小试、工艺、质量、设备、合规、物料、排程和比较指标。另列两篇方法文献，打开出版方链接时需要联网。
+
+## 四个目标和三组候选
+
+| 目标 ID | 目录名称 | 可用于本机解析的英文输入 | 原产线路线 C 的演练缺口 |
+|---|---|---|---|
+| BA | 乙酸苄酯 | `benzyl acetate` | 装置有明确否决记录 |
+| EB | 苯甲酸乙酯 | `ethyl benzoate` | 风险材料仅有回执 |
+| MS | 水杨酸甲酯 | `methyl salicylate` | 设备工作容积只覆盖部分需求 |
+| PA | 乙酸苯乙酯 | `2-phenylethyl acetate` | 回收记录待复核 |
+
+[化学引擎](../tools/chem/engine.py)只对以上四个固定目标执行 RDKit 逆向反应 SMARTS。A「直接酯化」给出酸与醇，B「酯交换」给出另一种烷基酯与醇，C「酸酐酰化」给出对称酸酐与醇。共 12 组单步结构假设。图中省略副产物和计量关系。前体能在分子图上重建目标，仅说明连接关系一致，不能据此判断前体可得性、反应选择性、产率或放大可行性。
+
+[演练数据](../src/providers/route-evidence.mjs)另行引用[三步交接](scaleup.md)和[批次谱系与排程](lineage.md)的虚构记录。谱系图中的 DEMO-X、批次数量、设备负荷和时隙只用于检查记录是否相互一致。它们与上面的单步结构假设独立。工作台没有读取真实反应批记录，也没有把 ORD 数据集用于排序。
+
+## 如何解读比较分
+
+[评审规则](../src/core/routes.mjs)先检查五个领域。单项结果分为已覆盖 `PASS`、部分覆盖 `CONDITIONAL`、依据不足 `UNKNOWN` 和有冲突 `BLOCK`。除 `PASS` 外的检查项都会出现在 `gaps` 中。只有 `REVIEWABLE` 进入排名，含义是资料可提交人工评审。`NEEDS_REVIEW` 与 `CONFLICT` 都保留原始指标，`score` 为 `null`。
+
+成本、周期、废物是人工设置的 0 至 100 无量纲指数，越低越好。比较分等于 100 减去三项指数的加权和，保留一位小数，按分数从高到低排列。以 BA 的 A 路线为例，综合分为 `100 − (24 × 0.4 + 54 × 0.3 + 28 × 0.3) = 65.8`。
+
+| 偏好 `mode` | 成本 | 周期 | 废物 |
+|---|---:|---:|---:|
+| 综合 `balanced` | 40% | 30% | 30% |
+| 成本 `cost` | 70% | 15% | 15% |
+| 周期 `cycle` | 15% | 70% | 15% |
+| 废物 `waste` | 15% | 15% | 70% |
+
+分数只反映当前偏好，不能换算成报价、工时或废物实测量。检查项数量会随适用范围变化。换线后暂缓的检查不能计为已覆盖，也不宜用覆盖比例跨场景比较风险。
+
+## 结构检索
+
+- 「目录」对名称、分子式、InChIKey 和 SMILES 做文本筛选，SMILES 区分大小写。列表相似度以当前选中的目标为参照。输入 `C9H10O2` 会看到两种同分异构体 BA 和 EB。
+- 「SMILES」和「英文名称」需启动本机服务并配置下节的可选引擎。查询结果以输入结构为参照。试用 `O=C(OCC1=CC=CC=C1)C` 可以识别出 BA。输入 `CCO` 会得到近邻列表，`exactId` 为空。选择近邻只会打开该内置案例。外部查询结构不会生成路线或继承任何评审证据。
+- RDKit 输出规范化的异构 SMILES、InChIKey、分子式、平均摩尔质量和二维 SVG。目录命中要求规范化 SMILES 相同。结构相似度用含手性的 Morgan 位指纹计算，半径 2，长度 2048 位，Tanimoto 系数保留五位小数，界面显示三位。相似度既不参与路线打分，也不能代替结构身份核对。
+- SMILES 仅限单一组分，最多 512 个无空白的可打印 ASCII 字符、128 个解析后的原子。不接受通配原子、原子映射和 CXSMILES 附注。英文名称限一行、最多 160 个可打印字符。名称解析存在歧义时应核对生成的结构。
+
+## 可选的本机化学引擎
+
+以下命令以 Python 3.13 和生成[内置目录](../src/providers/molecules.json)时的 RDKit 2026.09.3 为例。安装依赖需访问软件源或使用已准备好的离线包。服务启动时读取 `TSI_CHEM_PYTHON`，未设置时使用命令 `python`。仅查询 SMILES 时无需安装 Java 和 OPSIN。
+
+**PowerShell**
+
+```powershell
+python -m venv .venv
+$env:TSI_CHEM_PYTHON = (Resolve-Path .venv/Scripts/python.exe).Path
+& $env:TSI_CHEM_PYTHON -m pip install --only-binary=:all: rdkit==2026.9.3
+npm run workbench
+```
+
+**Linux 或 macOS**
+
+```sh
+python3 -m venv .venv
+export TSI_CHEM_PYTHON="$PWD/.venv/bin/python"
+"$TSI_CHEM_PYTHON" -m pip install --only-binary=:all: rdkit==2026.9.3
+npm run workbench
+```
+
+**英文名称解析**还需要 Java 和 [OPSIN 2.10.0 官方发布包](https://github.com/dan2097/opsin/releases/tag/opsin-2.10.0)。下载 `opsin-cli-2.10.0-jar-with-dependencies.jar` 到仓库外。将 `TSI_OPSIN_JAR` 设置为该文件的绝对路径，在同一终端重启服务。引擎优先使用 `JAVA_HOME` 下的 Java，未设置时从 PATH 查找。每次调用前核验文件长度 14,691,652 字节和下列 SHA-256，任一不符都不会运行。
+
+```text
+300f6635384eb0971c5c9814cadd8de7f68c12d8e646650e1253a4056d8caf45
+```
+
+若将 JAR 放在仓库的上一级目录，PowerShell 可用 `$env:TSI_OPSIN_JAR = (Resolve-Path ../opsin-cli-2.10.0-jar-with-dependencies.jar).Path`，Linux 或 macOS 可用 `export TSI_OPSIN_JAR="$(cd .. && pwd)/opsin-cli-2.10.0-jar-with-dependencies.jar"`。
+
+查询通过同源 `POST /api/match` 送到本机服务，再通过标准输入交给 Python。名称解析在本地 Java 进程内完成，无需把查询交给远程服务。请求体上限 2048 字节，最多同时处理两个请求。引擎不可用时仍可使用内置目录。出现 `engine_unavailable` 时先核对 Python 路径与 RDKit 环境，出现 `opsin_unverified` 时核对文件版本和摘要。重启服务后请刷新页面。
+
+## 接口与复现
+
+DeepSeek Harness 工具 `tsi_chem_compare_routes` 只接收内置枚举值。必填 `targetId`，可选 `mode` 和 `site`，默认值分别为 `balanced` 和 `original`。模拟换线用 `transfer`。
+
+```json
+{"targetId":"BA","mode":"cycle","site":"original"}
+```
+
+宿主工具返回 `tsi.routes/1` 比较结果，保留全部缺口和证据索引，省略完整的 `findings`。需要逐项检查及证据摘要时，可使用页面导出的 JSON，或在 Node.js 中调用同一套核心逻辑。
+
+```js
+import { compareRoutes } from 'tsi-chem-harness/core'
+
+const report = compareRoutes('BA', { mode: 'cycle', site: 'original' })
+console.log(report.ranking)
+const excluded = report.routes.find(route => route.id === 'C')
+console.log(excluded.status, excluded.gaps, excluded.evidence)
+```
+
+每项检查的 `refs` 指向当前路线的证据卡，`sourceRefs` 指向演练原记录。路线的 `provenance` 保留交接与谱系两份摘要。更改偏好会改变整份报告的 `digest`，不会改变同一范围内各路线的证据摘要。整份报告的摘要按去掉 `digest` 后的完整对象计算 `SHA-256(JSON.stringify(report))`。DSH 简表保留完整报告的摘要，复算需用完整报告并保持字段顺序。摘要不能证明签批或身份。
+
+**源码回归测试**在仓库根目录运行。下面的 `python` 指已安装 RDKit 的解释器，若使用上面的虚拟环境，请先激活该环境或替换解释器路径。
+
+```sh
+npm run check
+python -B -m unittest discover -s tools/chem -v
+python -B tools/chem/engine.py match --smiles "O=C(OCC1=CC=CC=C1)C"
+python -B tools/chem/engine.py match --name "benzyl acetate"
+```
+
+最后一个命令需要配置 OPSIN。也可省略 `--smiles` 或 `--name`，从标准输入读取仅含一个字段的 JSON，例如 `{"smiles":"CCO"}`。运行 `python -B tools/chem/engine.py catalog` 会把重新生成的 `tsi.molecules/1` 目录以 UTF-8 JSON 写到标准输出，便于独立比对。
+
+Node 测试覆盖四个目标、两种产线和四种偏好的 32 种组合。Python 测试核对目录、结构标识、相似度、十二组前体的分子图重建、输入边界和错误处理。未设置 `TSI_OPSIN_JAR` 时跳过 Java 集成测试。不同平台的二维绘图坐标可能略有差异。npm 压缩包带有 `tools/chem/engine.py`，测试套件和其余开发工具留在源码仓库。Python、RDKit、Java 和 OPSIN 均需单独准备。
+
+## 方法参考
+
+- [RDKit 反应 SMARTS 接口](https://www.rdkit.org/docs/source/rdkit.Chem.rdChemReactions.html)与[分子指纹接口](https://www.rdkit.org/docs/source/rdkit.Chem.rdFingerprintGenerator.html)说明结构转换和相似度计算所用的工具。
+- [Lowe 等，2011，OPSIN](https://doi.org/10.1021/ci100384d)介绍从英文化学名称解析结构的方法。
+- [Kearnes 等，2021，The Open Reaction Database](https://doi.org/10.1021/jacs.1c09820)提供反应记录的组织参考。独立的公开数据读取流程见 [ORD 审查](ord.md)。
+
+这些文献不为任何候选提供实验背书。评审演练不包含真实法条适用判断、设备工程验证、现场排产或生产放行。

@@ -5,13 +5,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { apply, createHarness, inject, name } from '../src/dsh/index.mjs'
-import { lineageDemo, scaleupDemo } from '../src/index.mjs'
+import { compareRoutes, lineageDemo, scaleupDemo } from '../src/index.mjs'
 
 const scenarios = ['baseline', 'transfer', 'conflict', 'unknown']
 const scaleupCases = ['baseline', 'handoff-gap', 'equipment-gap', 'compliance-gap', 'transfer', 'combined']
 const lineageCases = ['baseline', 'overdraw', 'merge-mismatch', 'recycle-gap', 'rework-loop',
   'resource-clash', 'transfer', 'combined']
-const demoNames = ['tsi_chem_review_demo', 'tsi_chem_review_scaleup', 'tsi_chem_review_lineage']
+const demoNames = ['tsi_chem_review_demo', 'tsi_chem_review_scaleup', 'tsi_chem_review_lineage',
+  'tsi_chem_compare_routes']
 const active = { signal: new AbortController().signal }
 
 function mount(summaryPath) {
@@ -101,6 +102,54 @@ test('lineage reports retain batch, schedule and pilot findings without granting
     'synthetic-lineage/1', ['lineage', 'schedule', 'pilot'])
 })
 
+test('route comparison only accepts fixed targets, preferences and sites and preserves the ranking', async () => {
+  const tool = registeredTool(3)
+  const targets = ['BA', 'EB', 'MS', 'PA']
+  const modes = ['balanced', 'cost', 'cycle', 'waste']
+  const sites = ['original', 'transfer']
+  const { properties, required, additionalProperties } = tool.parameters
+  assert.deepEqual(required, ['targetId'])
+  assert.equal(additionalProperties, false)
+  assert.deepEqual(properties.targetId.enum, targets)
+  assert.deepEqual(properties.mode.enum, modes)
+  assert.deepEqual(properties.site.enum, sites)
+  const options = [{}, { mode: 'cycle' }, { site: 'transfer' },
+    ...modes.flatMap(mode => sites.map(site => ({ mode, site })))]
+  for (const targetId of targets) {
+    for (const choice of options) {
+      const args = Object.freeze({ targetId, ...choice })
+      const value = await tool.execute(args, active)
+      const full = compareRoutes(targetId, choice)
+      assert.deepEqual(value, { ...full, routes: full.routes.map(({ findings, evidence, ...rest }) => ({
+        ...rest, evidence: evidence.map(({ id, title, ref }) => ({ id, title, ref })),
+      })) })
+      assert.ok(full.routes.every(r => r.findings.length > 0))
+      assert.ok(value.routes.every(r => !Object.hasOwn(r, 'findings') && Array.isArray(r.gaps)))
+      assert.equal(value.contract, 'tsi.routes/1')
+      assert.equal(value.synthetic, true)
+      assert.equal(value.authorized, false)
+      assert.equal(value.targetId, targetId)
+      assert.ok(value.routes.length > 0)
+      assert.ok(value.routes.every(r => r.score === null || Number.isFinite(r.score)))
+      assert.ok(value.ranking.every(id => value.routes.some(r => r.id === id && r.score !== null)))
+      assert.deepEqual(JSON.parse(tool.output.render(args, value)[0].text), value)
+    }
+  }
+})
+
+test('route comparison rejects untrusted arguments before dispatch and without echoing them', async () => {
+  const tool = registeredTool(3)
+  for (const args of [null, [], {}, 'BA', { targetId: 'ba' }, { targetId: '../secret' },
+    { targetId: 'BA', path: 'secret' }, { targetId: 'BA', site: 'secret' },
+    { targetId: 'PA', mode: 'secret' }, { targetId: 'MS', mode: null },
+    { targetId: 'EB', authorized: true }, { targetId: 'BA', [Symbol('extra')]: 'secret' },
+    { get targetId() { throw new Error('secret') } }, Object.create({ targetId: 'EB' })]) {
+    await assert.rejects(tool.execute(args, active), {
+      name: 'TypeError', message: 'Expected a built-in targetId and optional mode and site.',
+    })
+  }
+})
+
 test('raw invocations reject non-demo arguments without echoing their contents', async () => {
   for (const [tool, otherCase] of [[registeredTool(), 'combined'], [registeredTool(1), 'overdraw'],
     [registeredTool(2), 'equipment-gap']]) {
@@ -117,8 +166,8 @@ test('raw invocations reject non-demo arguments without echoing their contents',
 
 test('cancelled calls do not dispatch', async () => {
   for (const tool of mount()) {
-    await assert.rejects(tool.execute({ scenario: 'baseline' },
-      { signal: AbortSignal.abort() }), { name: 'AbortError' })
+    const args = tool.name === 'tsi_chem_compare_routes' ? { targetId: 'BA' } : { scenario: 'baseline' }
+    await assert.rejects(tool.execute(args, { signal: AbortSignal.abort() }), { name: 'AbortError' })
   }
 })
 
@@ -156,6 +205,9 @@ test('verified external ORD summary is loaded once and exposed without tool argu
     assert.deepEqual(tools.map(tool => tool.name), [...demoNames, 'tsi_chem_review_ord'])
     assert.deepEqual(await tools[1].execute({ scenario: 'transfer' }, active), scaleupDemo('transfer'))
     assert.deepEqual(await tools[2].execute({ scenario: 'transfer' }, active), lineageDemo('transfer'))
+    const routes = await tools[3].execute({ targetId: 'BA' }, active)
+    assert.deepEqual(routes.ranking, compareRoutes('BA').ranking)
+    assert.ok(routes.routes.every(r => !Object.hasOwn(r, 'findings')))
     const tool = tools.at(-1)
     const value = await tool.execute({}, active)
     assert.deepEqual(value, expected)

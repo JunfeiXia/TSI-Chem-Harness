@@ -1,0 +1,69 @@
+// SPDX-License-Identifier: Apache-2.0
+import { readFileSync } from 'node:fs'
+import { compareRoutes, routeModes, routeSites } from '../chem.mjs'
+import catalog from '../providers/molecules.json' with { type: 'json' }
+import { routeFixture } from '../providers/route-evidence.mjs'
+import pkg from '../../package.json' with { type: 'json' }
+
+// An explicit whitelist keeps drill-down limited to the public exercise.
+// Review locators point back to the lot or movement being assessed.
+function indexRecords({ pilot, sources, events, plan }) {
+  const { lab, bridges, steps, equipment, compliance } = pilot
+  const rows = [
+    ...lab.runs, ...bridges, ...steps.filter(s => s.specRef),
+    equipment.route, equipment.shared, ...equipment.shared.bookings,
+    ...equipment.assignments.flatMap(a => [a.required, a.capability, a.inspection]),
+    ...compliance.applicability, ...compliance.evidence,
+    ...sources, ...events, plan, ...plan.reservations
+  ]
+  return Object.fromEntries(rows.map(row => [row.ref ?? row.specRef ?? row.review.ref, row]))
+}
+
+// Chemistry and business rules stay out of the browser. Each scope gets one
+// evidence snapshot. Only ranks, scores and report hashes vary by preference.
+function snapshot(id, site) {
+  const views = routeModes.map(mode => compareRoutes(id, { mode, site }))
+  const { contract, synthetic, authorized, targetId, target, routes } = views[0]
+  const header = { contract, synthetic, authorized, targetId, target }
+  const modes = Object.fromEntries(views.map(v => [v.options.mode, {
+    digest: v.digest, options: v.options, weights: v.weights, ranking: v.ranking,
+    scores: Object.fromEntries(v.routes.map(r => [r.id, r.score]))
+  }]))
+  const exercises = Object.fromEntries(routes.map(r => {
+    const { bundle } = routeFixture(id, r.id, site)
+    const { sources, events, plan, pilot } = bundle
+    return [r.id, { sources, events, plan, scope: pilot.target, records: indexRecords(bundle) }]
+  }))
+  return { header, routes, modes, exercises }
+}
+
+const text = name => readFileSync(new URL(name, import.meta.url), 'utf8')
+let cached
+export function buildPage(token = '') {
+  if (!/^[a-zA-Z0-9_-]*$/.test(token)) throw new TypeError('Invalid local token')
+  if (!cached) {
+    const reports = Object.fromEntries(catalog.targets.map(t => [t.id,
+      Object.fromEntries(routeSites.map(site => [site, snapshot(t.id, site)]))]))
+    const data = JSON.stringify({ version: pkg.version, catalog, reports }).replaceAll('<', '\\u003c')
+    cached = `<title>TSI Chem · 化学研发工作台</title>
+<link rel="icon" href="data:,">
+<style>${text('ui.css')}</style></head>
+<body>
+<header id="header"></header>
+<main id="main"></main>
+<footer id="footer"></footer>
+<dialog id="drawer" aria-labelledby="dialog-title"></dialog>
+<div id="toast" role="status" hidden></div>
+<script type="application/json" id="data">${data}</script>
+<script>${text('app.js')}</script>
+</body></html>`
+  }
+  const connect = token ? "'self'" : "'none'"
+  return `<!doctype html><html lang="zh-CN"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="tsi-token" content="${token}">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src ${connect}; base-uri 'none'; form-action 'none'">
+${cached}`
+}

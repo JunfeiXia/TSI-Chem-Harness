@@ -9,6 +9,7 @@ export { scaleupScenarios, scaleupFixture } from './providers/scaleup.mjs'
 export { scaleupDemo, reviewScaleup } from './scaleup.mjs'
 export { lineageScenarios, lineageFixture } from './providers/lineage.mjs'
 export { lineageDemo, reviewLineage } from './lineage.mjs'
+export { compareRoutes, targetIds, routeModes, routeSites } from './chem.mjs'
 
 // Adapters are trusted code supplied at composition time, never loaded from tool arguments.
 export function createHarness({ provider = synthetic } = {}) {

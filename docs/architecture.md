@@ -2,13 +2,15 @@
 
 **实验性接口**
 
+[P4 化学工作台](workbench.md)使用 `tsi.molecules/1` 目录和 `tsi.routes/1` 比较报告。离线生成的结构由固定 ID 选择，工艺资料来自独立演练。比较核心重用 P2、P3 的评审结果，只有五个领域均可提审才计算偏好分。DSH 返回简表，浏览器预载各组合的结果，二者共用同一核心。自由检索只返回分子标识与近邻，不会创建或替换路线档案。
+
 [P3 批次谱系](lineage.md)采用 `tsi.lineage/1` 和 `synthetic-lineage/1`。它重新核查 P2 快照，从该计划的末批开始审核后续的单组分网络及独立资源池。评测工具与参考标签只随源码提供，宿主不加载答案或用户指定文件。
 
 新版 [P2 三步交接](scaleup.md)采用 `tsi.scaleup/1` 与 `synthetic-pilot/1`，分别记录小试、放大评估和中试计划。复用相同的区间比较与状态汇总。下文的单项演示使用原协议 `tsi.review/1` 与策略 `pilot-dossier/1`。
 
 ## 边界
 
-DSH 的 [Cordis 入口](../src/dsh/index.mjs)默认注册 P3、P2 和原单项演示。后者与 `npm run demo` 调用同一个 [createHarness](../src/index.mjs)。可信应用在装配时提供同步 `{ id, version, contract, load(key) }`，加载一份资料快照。评审函数不请求外部服务、不读取系统时间、不写入任何记录。宿主、适配器与调用者各自承担访问控制，包本身没有隔离外部代码的能力。
+DSH 的 [Cordis 入口](../src/dsh/index.mjs)默认注册 P4 路线比较、P3、P2 和原单项演示。后者与 `npm run demo` 调用同一个 [createHarness](../src/index.mjs)。可信应用在装配时提供同步 `{ id, version, contract, load(key) }`，加载一份资料快照。评审函数不请求外部服务、不读取系统时间、不写入任何记录。宿主、适配器与调用者各自承担访问控制，包本身没有隔离外部代码的能力。
 
 公开反应记录通过独立的 [ORD 读取器](ord.md)生成 `tsi.ord.records/1` 和 `tsi.ord.summary/1`。后者可供可选的 ORD 工具显示。原始反应、模型预测和虚构中试包分开处理，单步公开实验不代表厂内批次、设备资质或阶段决定。
 

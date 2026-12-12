@@ -3,7 +3,8 @@ import { createHash } from 'node:crypto'
 import { closeSync, constants, fstatSync, lstatSync, openSync, readSync } from 'node:fs'
 import { isAbsolute } from 'node:path'
 import {
-  createHarness, lineageDemo, lineageScenarios, scaleupDemo, scaleupScenarios, scenarios,
+  compareRoutes, createHarness, lineageDemo, lineageScenarios, routeModes, routeSites,
+  scaleupDemo, scaleupScenarios, scenarios, targetIds,
 } from '../index.mjs'
 
 export { createHarness }
@@ -137,6 +138,77 @@ function registerDemo(ctx, name, description, choices, run, extra = {}) {
   })
 }
 
+const routeChoices = { targetId: targetIds, mode: routeModes, site: routeSites }
+
+function parseRouteArgs(args) {
+  if (!args || typeof args !== 'object' || Array.isArray(args)) return
+  const inputs = {}
+  for (const key of Reflect.ownKeys(args)) {
+    const value = Object.getOwnPropertyDescriptor(args, key)?.value
+    if (!Object.hasOwn(routeChoices, key) || !routeChoices[key].includes(value)) return
+    inputs[key] = value
+  }
+  if (Object.hasOwn(inputs, 'targetId')) return inputs
+}
+
+// Keep the full report in the core. Give the model only an evidence index
+// alongside the route comparisons and all unresolved gaps.
+function routeSummary(report) {
+  const routes = report.routes.map(({ findings, evidence, ...route }) => ({
+    ...route,
+    evidence: evidence.map(({ id, title, ref }) => ({ id, title, ref })),
+  }))
+  return { ...report, routes }
+}
+
+function registerRoutes(ctx) {
+  const properties = Object.fromEntries(Object.entries(routeChoices).map(([key, choices]) =>
+    [key, { type: 'string', enum: [...choices] }]))
+  ctx.tools.register({
+    name: 'tsi_chem_compare_routes',
+    description: 'Compare built-in synthetic route candidates by target, preference and site. Read-only ranking, never an operational approval.',
+    parameters: { type: 'object', properties, required: ['targetId'], additionalProperties: false },
+    output: {
+      schema: {
+        type: 'object',
+        properties: {
+          contract: { type: 'string', const: 'tsi.routes/1' },
+          targetId: properties.targetId,
+          synthetic: { type: 'boolean', const: true },
+          authorized: { type: 'boolean', const: false },
+          routes: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                id: { type: 'string' }, name: { type: 'string' }, status: { type: 'string' },
+                metrics: { type: 'object' },
+                // DSH only supports a single type. Unranked candidates can have a null score.
+                score: { description: 'Numeric comparison score or null for excluded candidates.' },
+              },
+              required: ['id', 'name', 'status', 'metrics', 'score'],
+              additionalProperties: true,
+            },
+          },
+          ranking: { type: 'array', items: { type: 'string' } },
+        },
+        required: ['contract', 'targetId', 'synthetic', 'authorized', 'routes', 'ranking'],
+        additionalProperties: true,
+      },
+      render(_args, value) {
+        return [{ type: 'text', text: JSON.stringify(value) }]
+      },
+    },
+    async execute(args, exec) {
+      exec.signal.throwIfAborted()
+      const selected = parseRouteArgs(args)
+      if (!selected) throw new TypeError('Expected a built-in targetId and optional mode and site.')
+      const { targetId, ...options } = selected
+      return routeSummary(compareRoutes(targetId, options))
+    },
+  })
+}
+
 export function apply(ctx) {
   registerDemo(ctx, 'tsi_chem_review_demo',
     'Review one built-in synthetic chemistry dossier. Read-only demo, never an operational approval. No user data or paths accepted.',
@@ -149,5 +221,6 @@ export function apply(ctx) {
     'Review synthetic batch lineage, resource scheduling and pilot evidence. Read-only gap report, never an approval.',
     lineageScenarios, lineageDemo,
     gapSchema('tsi.lineage/1', 'synthetic-lineage/1', ['lineage', 'schedule', 'pilot']))
+  registerRoutes(ctx)
   registerSummary(ctx, process.env.TSI_ORD_SUMMARY)
 }

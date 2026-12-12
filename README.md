@@ -1,6 +1,8 @@
 # TSI Chem Harness
 
-面向有机合成与精细化工研发的 DeepSeek Harness 只读插件。`0.1.0-alpha.4` 提供四种只读审查方式。
+面向有机合成与精细化工研发的 DeepSeek Harness 只读插件。`0.1.0-alpha.5` 提供五种只读审查方式。
+
+- **[化学结构与路线比较工作台](docs/workbench.md)** 从四个酯的单步前体假设出发，联查交接、设备、合规、批次与排程。按偏好重排候选，追溯原始演练记录。可选 RDKit 和 OPSIN 在本机解析输入。
 
 - **[批次谱系与排程](docs/lineage.md)** 从中试末批追踪分流、合批、返工和回收。核对每批可用量和总分配量、证据范围、工序先后、设备独占与共用资源峰值。
 
@@ -10,6 +12,12 @@
 - **[ORD 公开数据审查](docs/ord.md)** 使用可选的离线读取器核对一份固定的公开 Parquet 文件，生成逐行证据和问题清单。宿主显式配置后，可以用 `tsi_chem_review_ord` 查看经校验的摘要，标识为 `synthetic: false`。
 
 所有工具均返回 `authorized: false`。模型无法指定文件、执行读取脚本或下达设备指令。不得据此作出试验、安全、合规或设备使用决定。
+
+## 打开 P4 工作台
+
+在源码仓库使用 Node.js 24.9 或更新版本运行 `npm run workbench`，打开 [http://127.0.0.1:4196/](http://127.0.0.1:4196/)。也可运行 `npm run workbench -- --export workbench.html`，在浏览器直接打开新生成的离线文件。
+
+试选乙酸苄酯的路线 C，展开合规冲突和原始记录。改用「周期」偏好，再选择「模拟换线」，对照排名变化和证据失效范围。四个内置案例均可离线使用。自由输入的结构检索需要[另行配置本机引擎](docs/workbench.md)。工作台独立运行，不依赖模型或宿主。
 
 ## 离线运行
 
@@ -47,7 +55,9 @@ dsh plugin --profile tsi-sandbox add --offline --ignore-scripts $tgz
 dsh --profile tsi-sandbox --dump-config
 ```
 
-在测试配置中调用 `tsi_chem_review_lineage`，参数形如 `{"scenario":"combined"}`。也可调用 `tsi_chem_review_scaleup` 和 `tsi_chem_review_demo`。工具返回逐项原因、证据引用、责任角色、阶段结果与输入摘要。命令行查看配置可以确认装载清单，实际调用还依赖宿主服务。尚未验证聊天模型选用工具、Web 或 TUI 全流程。
+路线比较使用 `tsi_chem_compare_routes` 和 `{"targetId":"BA","mode":"cycle","site":"original"}`。宿主返回缺口与证据索引。工作台可导出完整报告。
+
+在测试配置中调用 `tsi_chem_review_lineage`，参数形如 `{"scenario":"combined"}`。也可调用 `tsi_chem_review_scaleup` 和 `tsi_chem_review_demo`。工具返回逐项原因、证据引用、责任角色、阶段结果与输入摘要。命令行查看配置可以确认装载清单，实际调用还依赖宿主服务。尚未验证聊天模型选用工具或 DSH 自带的 Web、TUI 全流程。
 
 ## 开发与许可
 
