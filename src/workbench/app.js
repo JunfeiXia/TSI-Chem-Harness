@@ -2,10 +2,10 @@
 'use strict'
 
 const byId = id => document.getElementById(id)
-const { version, catalog, reports } = JSON.parse(byId('data').textContent)
+const { version, catalog, reports, plans, diagrams } = JSON.parse(byId('data').textContent)
 const token = document.querySelector('meta[name=tsi-token]').content
 const { targets } = catalog
-const nav = { routes: '路线比较', lineage: '批次谱系', schedule: '设备排程', compliance: '合规评审', library: '证据库' }
+const nav = { routes: '路线比较', plan: '多步规划', lineage: '批次谱系', schedule: '设备排程', compliance: '合规评审', library: '证据库' }
 const domains = { handoff: '工艺交接', equipment: '设备适配', compliance: '合规评审', lineage: '批次谱系', schedule: '设备排程' }
 const labels = { REVIEWABLE: '可提审', NEEDS_REVIEW: '待复核', CONFLICT: '有冲突', PASS: '已覆盖', BLOCK: '有冲突', UNKNOWN: '待复核', CONDITIONAL: '部分覆盖' }
 const reasons = { explicit_rejection: '存在明确否决记录', scope_changed: '原证据不覆盖新范围',
@@ -17,6 +17,7 @@ const kinds = { structure: '结构', experiment: '小试', process: '工艺', qu
 const names = { BA: 'Benzyl acetate', EB: 'Ethyl benzoate', MS: 'Methyl salicylate', PA: '2-Phenylethyl acetate' }
 const operations = { split: '分流', merge: '合批', rework: '返工', recover: '回收' }
 const icons = {
+  plan: 'M3 3h6v6H3zM3 15h6v6H3zM15 9h6v6h-6zM9 6h3v12H9m3-6h3',
   routes: 'M3 12h7c4 0 3-7 7-7h4m-4-3 4 3-4 3M9 12c5 0 3 7 8 7h4m-4-3 4 3-4 3',
   lineage: 'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4m-6 4v-4h12v4',
   schedule: 'M3 3v18h18M7 6h8v2H7zm3 5h10v2H10zm-3 5h6v2H7z',
@@ -50,7 +51,7 @@ const links = [
   { title: 'Chemical Name to Structure: OPSIN, an Open Source Solution', source: 'Lowe 等 · JCIM · 2011', ref: '10.1021/ci100384d', summary: '英文化学名称解析的方法来源。名称与结构需要交叉核对。' }
 ].map(row => ({ ...row, kind: 'reference' }))
 
-const state = { page: 'routes', id: 'BA', site: 'original', mode: 'balanced', route: 'A', lot: 'F', task: 'E2', kind: 'all', filter: '' }
+const state = { page: 'routes', id: 'BA', site: 'original', mode: 'balanced', route: 'A', lot: 'F', task: 'E2', kind: 'all', filter: '', supply: 'expand', step: null }
 const dialog = byId('drawer')
 let target, route, report, exercise, scheme, lookup, timer
 function load() {
@@ -85,10 +86,10 @@ function render() {
     <div class="scope"><div class="compound"><button data-act="search" class="name">${target.name} ${icon('down', 20)}</button>
       <span class="meta">${formula(target.formula)} &nbsp; · &nbsp; ${target.mw.toFixed(2)} g/mol</span>
       <button class="search" data-act="search">${icon('search', 15)}结构检索</button></div>
-      <div class="options">${extra}<span class="simulation">虚构演练</span>${segment('site', sites, state.site)}</div></div>
-    ${({ routes: home, compliance, library, lineage, schedule })[state.page]()}
+      <div class="options">${state.page === 'plan' ? supplySwitch() : extra + '<span class="simulation">虚构演练</span>' + segment('site', sites, state.site)}</div></div>
+    ${({ routes: home, plan: planning, compliance, library, lineage, schedule })[state.page]()}
     </div>`
-  byId('footer').innerHTML = `<div class="wrap"><span>单步结构假设与虚构中试记录独立。评审结果仅供演练，不构成试验或生产授权。</span><span>TSI Chem Harness · ${version}</span></div>`
+  byId('footer').innerHTML = `<div class="wrap"><span>结构假设与虚构中试记录独立。评审结果仅供演练，不构成试验或生产授权。</span><span>TSI Chem Harness · ${version}</span></div>`
 }
 
 function reaction() {
@@ -100,7 +101,7 @@ function reaction() {
 function home() {
   return `<div class="grid home"><section class="panel schematic">
     <div class="cap"><div class="row"><span class="tag">路线 ${route.id}</span><h2>${route.name}</h2><small>单步结构假设</small></div>
-    ${btn('zoom', '放大结构', 'zoom')}</div>
+    <div class="row"><button class="link" data-act="page/plan">${icon('plan', 15)}多步规划</button>${btn('zoom', '放大结构', 'zoom')}</div></div>
     ${reaction()}
     <div class="smiles"><small>目标 SMILES</small><code>${esc(target.smiles)}</code>${btn('copy', '复制目标 SMILES', 'copy')}<button class="link" data-act="mol/2">结构详情 ${icon('next', 14)}</button></div>
     </section>${comparison()}${summary()}</div>`
@@ -174,7 +175,7 @@ function compliance() {
     ${linked('compliance')}<button data-act="domain/gaps" class="dark block">跨领域缺口 · ${route.gaps.length}</button></div></aside></div>`
 }
 function library() {
-  return `<section class="panel">${cap('路线证据与方法文献', '<small>路线 ' + route.id + ' · ' + sites[state.site] + '</small>')}
+  return `<section class="panel">${cap('路线证据与方法文献', '<div class="row"><button class="link" data-act="page/plan">步骤文献</button>' + ordButton() + '</div>')}
     <div class="body"><div class="filters">
     <input aria-label="搜索证据" id="filter" placeholder="搜索记录、编号、批次或方法…" type="search" value="${esc(state.filter)}">
     <select aria-label="证据类别" id="kind">${Object.entries({ all: '全部类别', ...kinds }).map(([k, v]) =>
@@ -326,13 +327,14 @@ async function match(event) {
   } catch { if (current === lookup) results.textContent = '无法连接本机解析服务。' }
 }
 function download() {
-  const blob = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' })
+  const isPlan = state.page === 'plan'
+  const blob = new Blob([JSON.stringify(isPlan ? currentPlan() : report, null, 2)], { type: 'application/json' })
   const link = document.createElement('a')
   link.href = URL.createObjectURL(blob)
-  link.download = ['TSI', state.id, state.site, state.mode].join('-') + '.json'
+  link.download = ['TSI', state.id, ...(isPlan ? ['plan', state.supply] : [state.site, state.mode])].join('-') + '.json'
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 5000)
-  toast('已导出三条候选路线的评审记录 · JSON')
+  toast(isPlan ? '已导出多步结构假设与证据索引 · JSON' : '已导出三条候选路线的评审记录 · JSON')
 }
 function openDomain(key) {
   const list = key === 'all' ? route.findings : key === 'gaps' ? route.gaps : route.findings.filter(f => f.domain === key)
@@ -351,6 +353,12 @@ async function act(action) {
       return
     case 'zoom': return show('路线 ' + route.id + ' · ' + route.name, reaction() + hint('单步结构假设，未展示副产物、计量或操作条件。'), true)
     case 'domain': return openDomain(value)
+    case 'ord': return showOrd(value)
+    case 'ordPage': return fetchOrd(Number(value))
+    case 'ordFilter': return filterOrd(value)
+    case 'identity': return showIdentity(value)
+    case 'step': state.step = value; break
+    case 'supply': state.supply = value; state.step = null; break
     case 'card': return cardDetail(value)
     case 'weights': return show('评分说明', `<p>仅对五个领域检查全部覆盖的候选排序。未覆盖或存在冲突时保留原始指标，比较分为空。</p>
       <div class="next">比较分 = 100 − 成本、周期、废物三项指数的加权和</div>
@@ -363,20 +371,22 @@ async function act(action) {
     case 'search': return search()
     case 'target':
       dialog.close()
-      Object.assign(state, { id: value, filter: '', kind: 'all', route: 'A', page: 'routes' })
+      Object.assign(state, { id: value, filter: '', kind: 'all', route: 'A', step: null,
+        page: state.page === 'plan' ? 'plan' : 'routes' })
       break
     case 'page':
       state.page = value
       if (value === 'library') Object.assign(state, { filter: '', kind: 'all' })
       break
     case 'clear': Object.assign(state, { filter: '', kind: 'all' }); break
-    case 'route': case 'site': case 'mode': case 'task': case 'lot': state[key] = value; break
+    case 'route': state.route = value; state.step = null; break
+    case 'site': case 'mode': case 'task': case 'lot': state[key] = value; break
     default: return
   }
   const scroller = document.querySelector('.scroll')
   const left = scroller?.scrollLeft
   render()
-  if (left && ['task', 'lot', 'site', 'mode'].includes(key)) document.querySelector('.scroll').scrollLeft = left
+  if (scroller && ['step', 'task', 'lot', 'site', 'mode'].includes(key)) document.querySelector('.scroll').scrollLeft = left
   if (['page', 'target', 'route'].includes(key)) window.scrollTo(0, 0)
   const next = document.querySelector('button[data-act="' + action + '"]')
   if (next?.tagName === 'BUTTON') next.focus({ preventScroll: true })
@@ -396,6 +406,10 @@ document.addEventListener('change', event => {
   if (id === 'kind') { state.kind = value; byId('cards').innerHTML = cards() }
 })
 document.addEventListener('input', event => {
+  if (event.target.id === 'ordQuery') {
+    latestOrd = null
+    byId('ordResults').textContent = '按回车或点击检索，查看新查询的结果。'
+  }
   if (event.target.id === 'filter') { state.filter = event.target.value; byId('cards').innerHTML = cards() }
   if (event.target.id === 'q') {
     lookup = null
@@ -403,5 +417,27 @@ document.addEventListener('input', event => {
     else byId('results').textContent = ''
   }
 })
-document.addEventListener('submit', match)
+document.addEventListener('submit', event => {
+  if (event.target.id !== 'ordSearch') return match(event)
+  event.preventDefault()
+  fetchOrd(0)
+})
+// Bookmarks select built-in views only. Search text and ORD record queries
+// stay out of addresses, referrers and exported reports.
+function openBookmark() {
+  const [page, id, key, supply] = location.hash.slice(1).split('/')
+  if (page !== 'plan') return
+  state.page = 'plan'
+  if (Object.hasOwn(plans, id)) state.id = id
+  if (['A', 'B', 'C'].includes(key)) state.route = key
+  if (Object.hasOwn(plans[state.id], supply)) state.supply = supply
+  state.step = null
+}
+openBookmark()
+window.addEventListener('hashchange', () => {
+  if (dialog.open) dialog.close()
+  state.page = 'routes'
+  openBookmark()
+  render()
+})
 render()

@@ -1,0 +1,103 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+.choose-route { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-bottom:18px }
+.choose-route button { background:white; border:1px solid var(--line); border-radius:12px; min-height:68px; padding:10px 20px; justify-content:flex-start; font-size:15px }
+.choose-route [aria-pressed=true] { background:#eefbf7; border-color:#279a88; box-shadow:0 0 0 1px #279a88 inset }
+.choose-route [aria-pressed=true] .marker { background:var(--good); color:white }
+.choose-route small { margin-left:auto; font-size:12px }
+.choose-route span { font-weight:400; color:var(--muted); font-size:13px }
+.plan-grid { grid-template-columns:minmax(0,2.15fr) minmax(350px,1fr) }
+.plan-column { display:grid; min-width:0; gap:18px }
+.branch { position:relative; height:var(--wide) }
+.vertical { display:none }
+.tree-node { position:absolute; top:var(--y); left:var(--x); width:var(--w); transform:translate(-50%,-50%); height:139px; background:#fff; border:1px solid #cfdcde; border-radius:12px; gap:3px; flex-direction:column; box-shadow:0 3px 9px #26374908 }
+.tree-node img { height:75px; width:92% }
+.tree-node small { font-size:12px }
+.tree-node.built { background:#f2fbf8; border-color:#9bd4c9 }
+.tree-node.built small { color:var(--good); font-weight:600 }
+.tree-node[aria-pressed=true] { background:#e6f8f2; box-shadow:0 0 0 1px #008776 inset,0 4px 10px #01746910; border-color:var(--good) }
+.tree-node:hover,.shared:hover,.choose-route button:hover { border-color:var(--good) }
+.sequence,.equation,.evidence-label,.chips,.ord-filters,.pager { display:flex; gap:10px; align-items:center; flex-wrap:wrap }
+.sequence { padding:15px 22px; border-top:1px solid #e6eeed; color:#617883 }
+.sequence button,.ord-filters button { font-size:13px; padding:6px 10px; border-radius:6px; gap:6px; color:var(--ink); background:#f1f5f6 }
+.sequence [aria-pressed=true],.ord-filters button:hover { color:var(--good); background:var(--soft) }
+.shared-box { padding:18px 24px 22px }
+.shared-box p,.limit,.ordStatus p,.disclaimer,.other p,.ord-record p { margin:8px 0 12px; color:var(--muted); font-size:13px }
+.shared { background:white; border:1px solid var(--line); border-radius:8px; padding:8px 12px; gap:8px; text-align:left }
+.shared small { font-size:12px }
+.equation { background:#eef8f6; color:var(--good); padding:14px 15px; border-radius:9px; gap:6px; margin-bottom:18px }
+.evidence-label,.pager { justify-content:space-between }
+.paper { margin:12px 0; font-size:13px; overflow-wrap:anywhere }
+.paper h4 { font-size:14px; line-height:1.42; margin:6px 0; font-weight:600 }
+.paper a,.credit a { text-decoration:none }
+.paper a:hover,.credit a:hover { text-decoration:underline }
+.paper p { margin:8px 0; line-height:1.66 }
+.paper small,.credit { font-size:12px; color:var(--muted) }
+.other { color:#4f6876; font-size:13px; margin:12px 0 15px }
+.ordStatus,.credit { border-top:1px solid var(--line); padding-top:15px; margin-top:16px }
+.stats { font-size:13px; color:var(--muted); display:flex; gap:12px; margin-top:10px }
+.stats b { color:var(--ink); margin-left:2px }
+.limit { background:#f5f7f9; margin:14px 0 0; padding:10px 14px; border-radius:9px; font-size:12px }
+.ord-filters { margin:12px 0 16px }
+.ord-filters button { font-size:12px }
+.pager { padding-bottom:10px; color:var(--muted); font-size:13px }
+.pager button:disabled { color:#80949e; opacity:.7; cursor:default; text-decoration:none }
+.ord-record { border-top:1px solid var(--line); padding:13px 0 }
+.ord-record summary { font-size:13px }
+.row-index { display:inline-block; min-width:54px; font-weight:600 }
+.ord-record strong { float:right; color:var(--ink) }
+.ord-record strong.bad { color:var(--bad) }
+.ord-record section { margin:10px 0 2px; padding:2px 16px 12px; color:var(--ink); background:var(--bg); border-radius:12px }
+.ord-record h4 { font-size:14px; margin:12px 0 6px }
+.ord-record .pending { color:var(--pending) }
+.structure-code { padding:8px 12px; margin-bottom:4px; border-radius:8px; background:white; overflow-wrap:anywhere }
+.structure-code small { display:block; margin-top:2px; font-size:12px }
+@media(max-width:1210px) {
+  .bar { gap:14px }
+  nav { gap:14px }
+  .choose-route button { padding:12px; gap:8px }
+  .plan-grid { grid-template-columns:minmax(0,1fr) 325px }
+  .step-review .body { padding:18px }
+  .sequence { gap:6px; padding:12px }
+  .shared-box { padding:16px }
+}
+@media(max-width:1020px) {
+  .plan-grid { grid-template-columns:100% }
+  .choose-route button { display:grid; grid-template-columns:auto 1fr auto; text-align:left; font-size:14px }
+  .choose-route small { grid-column:2/4; margin-left:0 }
+}
+@media(max-width:740px) {
+  .choose-route { gap:7px; margin-bottom:12px }
+  .choose-route button { font-size:13px; padding:8px 4px; gap:3px; grid-template-columns:auto auto; justify-content:center }
+  .choose-route small { grid-column:1/3; font-size:11px }
+  .choose-route span { display:none }
+  .choose-route .marker { font-size:12px; width:18px; height:21px }
+  .shared { padding:6px; font-size:12px }
+  .shared small { font-size:11px }
+  .sequence { gap:4px }
+  .sequence button { font-size:12px; padding:6px }
+  .sequence small { width:100% }
+  .ord-record strong { float:none; display:block; margin-left:18px }
+  .ord-record summary code { font-size:11px }
+  .ord-record .row-index { min-width:40px }
+  .schematic .cap .row .link { font-size:12px }
+}
+@media(max-width:680px) {
+  .branch { height:var(--tall) }
+  .vertical { display:block }
+  .horizontal { display:none }
+  .tree-node { top:var(--x); left:var(--y); width:var(--compact); height:104px; gap:1px }
+  .tree-node img { height:59px }
+  .tree-node small { font-size:11px }
+  .tree-node strong { font-size:12px }
+}
+@media(max-width:480px) {
+  .plan-grid { gap:12px }
+  .plan-column { display:contents }
+  .shared-box { grid-row:3 }
+  .schematic .cap .row .link svg { display:none }
+  .plan-grid .step-review { grid-row:2 }
+  .sequence { gap:3px }
+  .sequence button { padding:5px 4px }
+  .ord-filters { gap:5px }
+  .ord-filters button { padding:6px 8px }
+}

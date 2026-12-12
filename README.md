@@ -1,6 +1,8 @@
 # TSI Chem Harness
 
-面向有机合成与精细化工研发的 DeepSeek Harness 只读插件。`0.1.0-alpha.5` 提供五种只读审查方式。
+面向有机合成与精细化工研发的 DeepSeek Harness 只读插件。`0.1.0-alpha.6` 提供六种只读工具。
+
+- **[多步规划与逐步证据](docs/planning.md)** 展开四个目标的上游假设，检查跨路线共用的中间体。切换外购边界，逐步核对主底物、产物、文献与可选的本机 ORD 索引。
 
 - **[化学结构与路线比较工作台](docs/workbench.md)** 从四个酯的单步前体假设出发，联查交接、设备、合规、批次与排程。按偏好重排候选，追溯原始演练记录。可选 RDKit 和 OPSIN 在本机解析输入。
 
@@ -17,7 +19,9 @@
 
 在源码仓库使用 Node.js 24.9 或更新版本运行 `npm run workbench`，打开 [http://127.0.0.1:4196/](http://127.0.0.1:4196/)。也可运行 `npm run workbench -- --export workbench.html`，在浏览器直接打开新生成的离线文件。
 
-试选乙酸苄酯的路线 C，展开合规冲突和原始记录。改用「周期」偏好，再选择「模拟换线」，对照排名变化和证据失效范围。四个内置案例均可离线使用。自由输入的结构检索需要[另行配置本机引擎](docs/workbench.md)。工作台独立运行，不依赖模型或宿主。
+在「多步规划」选中路线 B，分别点击三个步骤查看论文出处。切换「假设外购酸」后对照步骤变化。需要接入实际公开记录时，按[本机索引说明](docs/planning.md)单独配置。
+
+回到「路线比较」，试选乙酸苄酯的路线 C，展开合规冲突和原始记录。改用「周期」偏好，再选择「模拟换线」，对照排名变化和证据失效范围。四个内置案例均可离线使用。自由输入的结构检索需要[另行配置本机引擎](docs/workbench.md)。工作台独立运行，不依赖模型或宿主。
 
 ## 离线运行
 
@@ -54,6 +58,8 @@ $tgz = (Resolve-Path -LiteralPath $pkg).Path
 dsh plugin --profile tsi-sandbox add --offline --ignore-scripts $tgz
 dsh --profile tsi-sandbox --dump-config
 ```
+
+多步规划使用 `tsi_chem_plan_routes` 和 `{"targetId":"BA","supply":"expand"}`。报告包含带重复项的路线树、去重后的有序步骤、共享结构与逐步证据。未配置 ORD 索引时保留未加载状态。
 
 路线比较使用 `tsi_chem_compare_routes` 和 `{"targetId":"BA","mode":"cycle","site":"original"}`。宿主返回缺口与证据索引。工作台可导出完整报告。
 

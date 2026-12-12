@@ -8,8 +8,8 @@ import { PassThrough } from 'node:stream'
 import test from 'node:test'
 import { createWorkbenchServer } from '../src/workbench/server.mjs'
 
-async function open(t) {
-  const server = createWorkbenchServer()
+async function open(t, indexPath = '') {
+  const server = createWorkbenchServer(indexPath)
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
   t.after(() => new Promise(resolve => server.close(resolve)))
@@ -35,8 +35,40 @@ async function open(t) {
   assert.ok(token)
   const headers = { 'content-type': 'application/json', origin: 'http://127.0.0.1:' + port, 'x-tsi-token': token }
   const post = (body, overrides) => call('POST', '/api/match', { ...headers, ...overrides }, body)
-  return { call, post, token }
+  const browse = (args, overrides) => call('POST', '/api/precedents', { ...headers, ...overrides }, JSON.stringify(args))
+  return { call, post, token, browse }
 }
+
+test('public record queries cannot select files, run Python, or bypass request checks', async t => {
+  const spawn = t.mock.method(childProcess, 'spawn', () => { throw new Error('unexpected launch') })
+  const { browse } = await open(t)
+  assert.equal((await browse(['', 0])).status, 503)
+  assert.equal((await browse(['', 0], { origin: 'null' })).status, 403)
+  assert.equal((await browse(['', 0], { 'x-tsi-token': 'other' })).status, 403)
+  for (const args of [['', -1], ['x'.repeat(513), 0], ['1', 751], ['1', 1.5],
+    {}, null, [null, 0], [{ path: 'source' }, 0], ['', 0, 1]]) {
+    assert.equal((await browse(args)).status, 400)
+  }
+  assert.equal(spawn.mock.callCount(), 0)
+  assert.throws(() => createWorkbenchServer('private/path'), /verified local ORD index/)
+})
+
+test('verified record search preserves an actual zero and an outlier, with bounded pages', {
+  skip: !process.env.TSI_ORD_INDEX && 'Set TSI_ORD_INDEX to enable local ORD integration',
+}, async t => {
+  const { browse } = await open(t, process.env.TSI_ORD_INDEX)
+  const read = async (q, n = 0) => JSON.parse((await browse([q, n])).text)
+  const page = await read('', 6)
+  assert.equal(page.total, 750)
+  assert.equal(page.rows.length, 6)
+  assert.equal(page.rows[0].row, 7)
+  assert.equal(page.authorized, false)
+  assert.equal((await read('45')).rows[0].measurements[0].value, 0)
+  assert.ok((await read('136')).rows[0].measurements[0].value > 100)
+  assert.equal((await read('percentage_out_of_range')).total, 6)
+  assert.equal((await read('yield_zero')).total, 134)
+  assert.equal((await read('aaa-no-record')).total, 0)
+})
 
 test('workbench restricts the host, origin, token, endpoint and request shape before spawning', async t => {
   const spawn = t.mock.method(childProcess, 'spawn', () => { throw new Error('unexpected launch') })

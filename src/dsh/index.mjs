@@ -4,6 +4,7 @@ import { closeSync, constants, fstatSync, lstatSync, openSync, readSync } from '
 import { isAbsolute } from 'node:path'
 import {
   compareRoutes, createHarness, lineageDemo, lineageScenarios, routeModes, routeSites,
+  loadPrecedents, planSupplies, reviewPlan,
   scaleupDemo, scaleupScenarios, scenarios, targetIds,
 } from '../index.mjs'
 
@@ -140,12 +141,12 @@ function registerDemo(ctx, name, description, choices, run, extra = {}) {
 
 const routeChoices = { targetId: targetIds, mode: routeModes, site: routeSites }
 
-function parseRouteArgs(args) {
+function parseRouteArgs(args, choices = routeChoices) {
   if (!args || typeof args !== 'object' || Array.isArray(args)) return
   const inputs = {}
   for (const key of Reflect.ownKeys(args)) {
     const value = Object.getOwnPropertyDescriptor(args, key)?.value
-    if (!Object.hasOwn(routeChoices, key) || !routeChoices[key].includes(value)) return
+    if (!Object.hasOwn(choices, key) || !choices[key].includes(value)) return
     inputs[key] = value
   }
   if (Object.hasOwn(inputs, 'targetId')) return inputs
@@ -209,6 +210,47 @@ function registerRoutes(ctx) {
   })
 }
 
+function registerPlans(ctx) {
+  const choices = { targetId: targetIds, supply: planSupplies }
+  const properties = Object.fromEntries(Object.entries(choices).map(([key, values]) =>
+    [key, { type: 'string', enum: [...values] }]))
+  let index
+  try {
+    index = loadPrecedents(process.env.TSI_ORD_INDEX)
+  } catch {
+    console.warn('TSI ORD index unavailable or unverified. Step matching disabled.')
+    index = loadPrecedents()
+  }
+  ctx.tools.register({
+    name: 'tsi_chem_plan_routes',
+    description: 'Review fixed multi-step structure hypotheses, shared inputs and step-level references. No experimental validation or authorization. ORD matching depends on a verified host index.',
+    parameters: { type: 'object', properties, required: ['targetId'], additionalProperties: false },
+    output: {
+      schema: {
+        type: 'object',
+        properties: {
+          contract: { type: 'string', const: 'tsi.plan-review/1' },
+          targetId: properties.targetId, synthetic: { type: 'boolean', const: true },
+          authorized: { type: 'boolean', const: false },
+          routes: { type: 'array', items: { type: 'object' } },
+          references: { type: 'array', items: { type: 'object' } },
+          ord: { type: 'object' },
+        },
+        required: ['contract', 'targetId', 'synthetic', 'authorized', 'routes', 'references', 'ord'],
+        additionalProperties: true,
+      },
+      render(_args, value) { return [{ type: 'text', text: JSON.stringify(value) }] },
+    },
+    async execute(args, exec) {
+      exec.signal.throwIfAborted()
+      const selected = parseRouteArgs(args, choices)
+      if (!selected) throw new TypeError('Expected a built-in targetId and optional supply.')
+      const { targetId, ...options } = selected
+      return reviewPlan(targetId, options, index)
+    },
+  })
+}
+
 export function apply(ctx) {
   registerDemo(ctx, 'tsi_chem_review_demo',
     'Review one built-in synthetic chemistry dossier. Read-only demo, never an operational approval. No user data or paths accepted.',
@@ -222,5 +264,6 @@ export function apply(ctx) {
     lineageScenarios, lineageDemo,
     gapSchema('tsi.lineage/1', 'synthetic-lineage/1', ['lineage', 'schedule', 'pilot']))
   registerRoutes(ctx)
+  registerPlans(ctx)
   registerSummary(ctx, process.env.TSI_ORD_SUMMARY)
 }

@@ -19,6 +19,8 @@ const dist = [
   'src/providers/molecules.json', 'src/providers/route-evidence.mjs',
   'src/workbench/app.js', 'src/workbench/cli.mjs', 'src/workbench/page.mjs',
   'src/workbench/server.mjs', 'src/workbench/ui.css',
+  'docs/planning.md', 'src/planning.mjs', 'src/core/planner.mjs', 'src/core/precedents.mjs',
+  'src/providers/steps.json', 'src/providers/literature.mjs', 'src/workbench/plan-ui.js', 'src/workbench/plan.css',
   'src/dsh/index.mjs', 'src/index.mjs', 'src/providers/synthetic.mjs'
 ]
 const repo = [...dist, '.gitattributes', '.gitignore', '.github/workflows/ci.yml',
@@ -27,6 +29,9 @@ const repo = [...dist, '.gitattributes', '.gitignore', '.github/workflows/ci.yml
   'test/lineage.test.mjs', 'test/schedule.test.mjs', 'test/blind.test.mjs', 'test/replay.test.mjs',
   'tools/evaluation/blind.mjs', 'tools/evaluation/cases.mjs', 'tools/evaluation/replay.mjs',
   'tools/ord/check_structures.py',
+  'tools/chem/build_steps.py', 'tools/chem/test_planner.py', 'tools/ord/index_reactions.py',
+  'tools/ord/test_index_reactions.py', 'test/planner.test.mjs', 'test/precedents.test.mjs',
+  'test/literature.test.mjs', 'test/planning.test.mjs',
   'tools/chem/test_engine.py', 'test/routes.test.mjs', 'test/server.test.mjs', 'test/workbench.test.mjs',
   'tools/ord/audit.py', 'tools/ord/records.py', 'tools/ord/requirements.txt', 'tools/ord/test_audit.py']
 

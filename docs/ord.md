@@ -1,5 +1,7 @@
 # 在本地审查公开 ORD 反应记录
 
+[P4.2 结构索引](planning.md)可在本页的逐行审查之后单独建立。
+
 这个工具回答三个问题。每个产物记录了哪些测量，收率有没有关联分析，哪些原始行值得回查？它只支持一个已核对的 [ORD v0.2.0](https://github.com/open-reaction-database/ord-data/releases/tag/v0.2.0) 文件。Python 读取器位于[源码仓库](https://github.com/JunfeiXia/TSI-Chem-Harness/tree/main/tools/ord)的 `tools/ord/`。npm 包只带展示工具和说明。
 
 ## 1. 准备独立环境

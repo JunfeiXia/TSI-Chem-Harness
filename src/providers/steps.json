@@ -1,0 +1,94 @@
+{
+  "version": "tsi.steps/1",
+  "rdkitVersion": "2026.09.3",
+  "molecules": [
+    {
+      "name": "邻羟基苄醇",
+      "smiles": "OCc1ccccc1O",
+      "formula": "C7H8O2",
+      "mw": 124.139,
+      "inchiKey": "CQRYARSYNCAZFO-UHFFFAOYSA-N",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 300 168\" width=\"100%\" height=\"100%\"><path d=\"M 60.9,111.7 L 80.4,127.1\" fill=\"none\" fill-rule=\"evenodd\" stroke=\"#D83828\" stroke-width=\"2.4px\" stroke-linecap=\"butt\" stroke-linejoin=\"miter\" stroke-opacity=\"1\" /><path d=\"M 80.4,127.1 L 100.0,142.5\" fill=\"none\" fill-rule=\"evenodd\" stroke=\"#192B38\" stroke-width=\"2.4px\" stroke-linecap=\"butt\" stroke-linejoin=\"miter\" stroke-opacity=\"1\" /><path d=\"M 100.0,142.5 L 158.3,119.3\" fill=\"none\" fill-rule=\"evenodd\" stroke=\"#192B38\" stroke-width=\"2.4px\" stroke-linecap=\"butt\" stroke-linejoin=\"miter\" stroke-opacity=\"1\" /><path d=\"M 158.3,119.3 L 207.6,158.2\" fill=\"none\" fill-rule=\"evenodd\" stroke=\"#192B38\" stroke-width=\"2.4px\" stroke-linecap=\"butt\" stroke-linejoin=\"miter\" stroke-opacity=\"1\" /><path d=\"M 168.4,115.3 L 209.2,147.5\" fill=\"none\" fill-rule=\"evenodd\" stroke=\"#192B38\" stroke-width=\"2.4px\" stroke-linecap=\"butt\" stroke-linejoin=\"miter\" stroke-opacity=\"1\" /><path d=\"M 207.6,158.2 L 266.0,135.0\" fill=\"none\" fill-rule=\"evenodd\" stroke=\"#192B38\" stroke-width=\"2.4px\" stroke-linecap=\"butt\" stroke-linejoin=\"miter\" stroke-opacity=\"1\" /><path d=\"M 266.0,135.0 L 275.0,72.9\" fill=\"none\" fill-rule=\"evenodd\" stroke=\"#192B38\" stroke-width=\"2.4px\" stroke-linecap=\"butt\" stroke-linejoin=\"miter\" stroke-opacity=\"1\" /><path d=\"M 257.4,128.3 L 264.9,76.9\" fill=\"none\" fill-rule=\"evenodd\" stroke=\"#192B38\" stroke-width=\"2.4px\" stroke-linecap=\"butt\" stroke-linejoin=\"miter\" stroke-opacity=\"1\" /><path d=\"M 275.0,72.9 L 225.8,34.0\" fill=\"none\" fill-rule=\"evenodd\" stroke=\"#192B38\" stroke-width=\"2.4px\" stroke-linecap=\"butt\" stroke-linejoin=\"miter\" stroke-opacity=\"1\" /><path d=\"M 225.8,34.0 L 167.4,57.2\" fill=\"none\" fill-rule=\"evenodd\" stroke=\"#192B38\" stroke-width=\"2.4px\" stroke-linecap=\"butt\" stroke-linejoin=\"miter\" stroke-opacity=\"1\" /><path d=\"M 224.2,44.7 L 175.9,63.9\" fill=\"none\" fill-rule=\"evenodd\" stroke=\"#192B38\" stroke-width=\"2.4px\" stroke-linecap=\"butt\" stroke-linejoin=\"miter\" stroke-opacity=\"1\" /><path d=\"M 167.4,57.2 L 147.9,41.7\" fill=\"none\" fill-rule=\"evenodd\" stroke=\"#192B38\" stroke-width=\"2.4px\" stroke-linecap=\"butt\" stroke-linejoin=\"miter\" stroke-opacity=\"1\" /><path d=\"M 147.9,41.7 L 128.4,26.3\" fill=\"none\" fill-rule=\"evenodd\" stroke=\"#D83828\" stroke-width=\"2.4px\" stroke-linecap=\"butt\" stroke-linejoin=\"miter\" stroke-opacity=\"1\" /><path d=\"M 167.4,57.2 L 158.3,119.3\" fill=\"none\" fill-rule=\"evenodd\" stroke=\"#192B38\" stroke-width=\"2.4px\" stroke-linecap=\"butt\" stroke-linejoin=\"miter\" stroke-opacity=\"1\" /><path d=\"M 99.0,141.7 L 100.0,142.5 L 102.9,141.4\" fill=\"none\" stroke=\"#192B38\" stroke-width=\"2.4px\" stroke-linecap=\"butt\" stroke-linejoin=\"miter\" stroke-opacity=\"1\" /><path d=\"M 205.1,156.3 L 207.6,158.2 L 210.5,157.1\" fill=\"none\" stroke=\"#192B38\" stroke-width=\"2.4px\" stroke-linecap=\"butt\" stroke-linejoin=\"miter\" stroke-opacity=\"1\" /><path d=\"M 263.0,136.2 L 266.0,135.0 L 266.4,131.9\" fill=\"none\" stroke=\"#192B38\" stroke-width=\"2.4px\" stroke-linecap=\"butt\" stroke-linejoin=\"miter\" stroke-opacity=\"1\" /><path d=\"M 274.6,76.0 L 275.0,72.9 L 272.6,70.9\" fill=\"none\" stroke=\"#192B38\" stroke-width=\"2.4px\" stroke-linecap=\"butt\" stroke-linejoin=\"miter\" stroke-opacity=\"1\" /><path d=\"M 228.2,35.9 L 225.8,34.0 L 222.8,35.1\" fill=\"none\" stroke=\"#192B38\" stroke-width=\"2.4px\" stroke-linecap=\"butt\" stroke-linejoin=\"miter\" stroke-opacity=\"1\" /><path d=\"M 25.0 94.8 L 27.4 94.8 L 27.4 102.3 L 36.5 102.3 L 36.5 94.8 L 38.9 94.8 L 38.9 112.6 L 36.5 112.6 L 36.5 104.4 L 27.4 104.4 L 27.4 112.6 L 25.0 112.6 L 25.0 94.8 \" fill=\"#D83828\" /><path d=\"M 42.5 103.6 Q 42.5 99.4, 44.6 97.0 Q 46.8 94.6, 50.7 94.6 Q 54.6 94.6, 56.7 97.0 Q 58.9 99.4, 58.9 103.6 Q 58.9 107.9, 56.7 110.4 Q 54.6 112.8, 50.7 112.8 Q 46.8 112.8, 44.6 110.4 Q 42.5 108.0, 42.5 103.6 M 50.7 110.8 Q 53.4 110.8, 54.9 109.0 Q 56.3 107.2, 56.3 103.6 Q 56.3 100.1, 54.9 98.4 Q 53.4 96.6, 50.7 96.6 Q 48.0 96.6, 46.5 98.4 Q 45.0 100.1, 45.0 103.6 Q 45.0 107.2, 46.5 109.0 Q 48.0 110.8, 50.7 110.8 \" fill=\"#D83828\" /><path d=\"M 92.4 9.4 L 94.8 9.4 L 94.8 17.0 L 103.9 17.0 L 103.9 9.4 L 106.3 9.4 L 106.3 27.2 L 103.9 27.2 L 103.9 19.0 L 94.8 19.0 L 94.8 27.2 L 92.4 27.2 L 92.4 9.4 \" fill=\"#D83828\" /><path d=\"M 110.0 18.3 Q 110.0 14.0, 112.1 11.6 Q 114.2 9.2, 118.1 9.2 Q 122.1 9.2, 124.2 11.6 Q 126.3 14.0, 126.3 18.3 Q 126.3 22.6, 124.2 25.1 Q 122.0 27.5, 118.1 27.5 Q 114.2 27.5, 112.1 25.1 Q 110.0 22.6, 110.0 18.3 M 118.1 25.5 Q 120.8 25.5, 122.3 23.7 Q 123.8 21.9, 123.8 18.3 Q 123.8 14.8, 122.3 13.0 Q 120.8 11.2, 118.1 11.2 Q 115.4 11.2, 113.9 13.0 Q 112.5 14.8, 112.5 18.3 Q 112.5 21.9, 113.9 23.7 Q 115.4 25.5, 118.1 25.5 \" fill=\"#D83828\" /></svg>"
+    }
+  ],
+  "steps": [
+    {
+      "product": "QTBSBXVTEAMEQO-UHFFFAOYSA-N",
+      "inputs": [
+        "LFQSCWFLJHTTHZ-UHFFFAOYSA-N"
+      ],
+      "name": "醇氧化",
+      "template": "acid-from-alcohol"
+    },
+    {
+      "product": "KXKVLQRXCPHEJC-UHFFFAOYSA-N",
+      "inputs": [
+        "QTBSBXVTEAMEQO-UHFFFAOYSA-N",
+        "OKKJLVBELUTLKV-UHFFFAOYSA-N"
+      ],
+      "name": "供体酯形成",
+      "template": "donor-ester"
+    },
+    {
+      "product": "WFDIJRYMOXRFFG-UHFFFAOYSA-N",
+      "inputs": [
+        "QTBSBXVTEAMEQO-UHFFFAOYSA-N",
+        "QTBSBXVTEAMEQO-UHFFFAOYSA-N"
+      ],
+      "name": "对称酸酐形成",
+      "template": "symmetric-anhydride"
+    },
+    {
+      "product": "WPYMKLBDIGXBTP-UHFFFAOYSA-N",
+      "inputs": [
+        "WVDDGKGOMKODPV-UHFFFAOYSA-N"
+      ],
+      "name": "醇氧化",
+      "template": "acid-from-alcohol"
+    },
+    {
+      "product": "QPJVMBTYPHYUOC-UHFFFAOYSA-N",
+      "inputs": [
+        "WPYMKLBDIGXBTP-UHFFFAOYSA-N",
+        "OKKJLVBELUTLKV-UHFFFAOYSA-N"
+      ],
+      "name": "供体酯形成",
+      "template": "donor-ester"
+    },
+    {
+      "product": "CHIHQLCVLOXUJW-UHFFFAOYSA-N",
+      "inputs": [
+        "WPYMKLBDIGXBTP-UHFFFAOYSA-N",
+        "WPYMKLBDIGXBTP-UHFFFAOYSA-N"
+      ],
+      "name": "对称酸酐形成",
+      "template": "symmetric-anhydride"
+    },
+    {
+      "product": "YGSDEFSMJLZEOE-UHFFFAOYSA-N",
+      "inputs": [
+        "CQRYARSYNCAZFO-UHFFFAOYSA-N"
+      ],
+      "name": "醇氧化",
+      "template": "acid-from-alcohol"
+    },
+    {
+      "product": "GYCKQBWUSACYIF-UHFFFAOYSA-N",
+      "inputs": [
+        "YGSDEFSMJLZEOE-UHFFFAOYSA-N",
+        "LFQSCWFLJHTTHZ-UHFFFAOYSA-N"
+      ],
+      "name": "供体酯形成",
+      "template": "donor-ester"
+    },
+    {
+      "product": "WLPQCHKXJRHZRI-UHFFFAOYSA-N",
+      "inputs": [
+        "YGSDEFSMJLZEOE-UHFFFAOYSA-N",
+        "YGSDEFSMJLZEOE-UHFFFAOYSA-N"
+      ],
+      "name": "对称酸酐形成",
+      "template": "symmetric-anhydride"
+    }
+  ]
+}

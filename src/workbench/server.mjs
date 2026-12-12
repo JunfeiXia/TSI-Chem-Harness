@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
 import { fileURLToPath } from 'node:url'
 import { buildPage } from './page.mjs'
+import { loadPrecedents } from '../core/precedents.mjs'
 
 const engine = fileURLToPath(new URL('../../tools/chem/engine.py', import.meta.url))
 const maxRequest = 2048
@@ -57,7 +58,7 @@ function match(python, body, response) {
   })
 }
 
-async function handleMatch(req, res, python) {
+async function handleQuery(req, res, python, index) {
   const tooLarge = [413, { error: 'request_too_large' }]
   if (Number(req.headers['content-length']) > maxRequest) return tooLarge
   const chunks = []
@@ -70,6 +71,21 @@ async function handleMatch(req, res, python) {
   let data
   try {
     const text = new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks))
+    if (req.url === '/api/precedents') {
+      // A fixed tuple admits no path, source selector or duplicate keys.
+      const args = JSON.parse(text)
+      if (!Array.isArray(args) || args.length !== 2 || typeof args[0] !== 'string' ||
+          args[0].length > 512 || !Number.isInteger(args[1]) || args[1] < 0 || args[1] > 750) {
+        return [400, { error: 'invalid_request' }]
+      }
+      if (!index.summary.loaded) return [503, { error: 'ord_unavailable' }]
+      const { total, rows } = index.browse(args[0], 6, args[1])
+      const records = rows.map(row => {
+        const { exact, productOnly } = index.match(row.product, row.reactants)
+        return { ...row, exact, productOnly }
+      })
+      return [200, { total, rows: records, source: index.summary.source, authorized: false }]
+    }
     // Reject duplicate keys as well as extra fields. JSON.parse alone keeps the last duplicate.
     if (!/^\s*\{\s*"(?:smiles|name)"\s*:\s*"(?:[^"\\]|\\.)*"\s*\}\s*$/.test(text)) {
       return [400, { error: 'invalid_request' }]
@@ -83,9 +99,10 @@ async function handleMatch(req, res, python) {
   return match(python, JSON.stringify(data), res)
 }
 
-export function createWorkbenchServer() {
+export function createWorkbenchServer(indexPath = process.env.TSI_ORD_INDEX) {
   const token = randomBytes(32).toString('hex')
-  const html = buildPage(token)
+  const index = loadPrecedents(indexPath)
+  const html = buildPage(token, index)
   const python = process.env.TSI_CHEM_PYTHON || 'python'
   let running = 0
   const server = createServer({ headersTimeout: 5_000, requestTimeout: 10_000 }, async (req, res) => {
@@ -103,7 +120,9 @@ export function createWorkbenchServer() {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
       return res.end(html)
     }
-    if (req.method !== 'POST' || req.url !== '/api/match') return send(404, { error: 'not_found' })
+    if (req.method !== 'POST' || !['/api/match', '/api/precedents'].includes(req.url)) {
+      return send(404, { error: 'not_found' })
+    }
     if (req.headers.origin !== 'http://' + host || req.headers['x-tsi-token'] !== token) {
       return send(403, { error: 'forbidden' })
     }
@@ -113,7 +132,7 @@ export function createWorkbenchServer() {
     if (running >= maxConcurrent) return send(429, { error: 'busy' })
     running++
     try {
-      send(...await handleMatch(req, res, python))
+      send(...await handleQuery(req, res, python, index))
     } catch {
       if (!res.destroyed && !res.headersSent) send(...unavailable)
     } finally {

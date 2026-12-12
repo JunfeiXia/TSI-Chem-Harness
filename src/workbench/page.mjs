@@ -3,6 +3,9 @@ import { readFileSync } from 'node:fs'
 import { compareRoutes, routeModes, routeSites } from '../chem.mjs'
 import catalog from '../providers/molecules.json' with { type: 'json' }
 import { routeFixture } from '../providers/route-evidence.mjs'
+import { planRoutes, planSupplies } from '../core/planner.mjs'
+import { reviewPlan } from '../planning.mjs'
+import { loadPrecedents } from '../core/precedents.mjs'
 import pkg from '../../package.json' with { type: 'json' }
 
 // An explicit whitelist keeps drill-down limited to the public exercise.
@@ -38,16 +41,21 @@ function snapshot(id, site) {
 }
 
 const text = name => readFileSync(new URL(name, import.meta.url), 'utf8')
-let cached
-export function buildPage(token = '') {
+let reports
+export function buildPage(token = '', index = loadPrecedents()) {
   if (!/^[a-zA-Z0-9_-]*$/.test(token)) throw new TypeError('Invalid local token')
-  if (!cached) {
-    const reports = Object.fromEntries(catalog.targets.map(t => [t.id,
-      Object.fromEntries(routeSites.map(site => [site, snapshot(t.id, site)]))]))
-    const data = JSON.stringify({ version: pkg.version, catalog, reports }).replaceAll('<', '\\u003c')
-    cached = `<title>TSI Chem · 化学研发工作台</title>
+  if (!token && index.summary.loaded) throw new TypeError('Offline export excludes external data')
+  reports ??= Object.fromEntries(catalog.targets.map(t => [t.id,
+    Object.fromEntries(routeSites.map(site => [site, snapshot(t.id, site)]))]))
+  const plans = Object.fromEntries(catalog.targets.map(t => [t.id,
+    Object.fromEntries(planSupplies.map(supply => [supply, reviewPlan(t.id, { supply }, index)]))]))
+  const diagrams = Object.fromEntries(catalog.targets.flatMap(t =>
+    planRoutes(t.id).molecules.map(m => [m.id, m.svg])))
+  const data = JSON.stringify({ version: pkg.version, catalog, reports, plans, diagrams }).replaceAll('<', '\\u003c')
+  const page = `<title>TSI Chem · 化学研发工作台</title>
 <link rel="icon" href="data:,">
-<style>${text('ui.css')}</style></head>
+<style>${text('ui.css')}
+${text('plan.css')}</style></head>
 <body>
 <header id="header"></header>
 <main id="main"></main>
@@ -55,9 +63,9 @@ export function buildPage(token = '') {
 <dialog id="drawer" aria-labelledby="dialog-title"></dialog>
 <div id="toast" role="status" hidden></div>
 <script type="application/json" id="data">${data}</script>
-<script>${text('app.js')}</script>
+<script>${text('app.js')}
+${text('plan-ui.js')}</script>
 </body></html>`
-  }
   const connect = token ? "'self'" : "'none'"
   return `<!doctype html><html lang="zh-CN"><head>
 <meta charset="UTF-8">
@@ -65,5 +73,5 @@ export function buildPage(token = '') {
 <meta name="tsi-token" content="${token}">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src ${connect}; base-uri 'none'; form-action 'none'">
-${cached}`
+${page}`
 }

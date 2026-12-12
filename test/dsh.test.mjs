@@ -5,14 +5,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { apply, createHarness, inject, name } from '../src/dsh/index.mjs'
-import { compareRoutes, lineageDemo, scaleupDemo } from '../src/index.mjs'
+import { compareRoutes, lineageDemo, scaleupDemo, reviewPlan, loadPrecedents } from '../src/index.mjs'
 
 const scenarios = ['baseline', 'transfer', 'conflict', 'unknown']
 const scaleupCases = ['baseline', 'handoff-gap', 'equipment-gap', 'compliance-gap', 'transfer', 'combined']
 const lineageCases = ['baseline', 'overdraw', 'merge-mismatch', 'recycle-gap', 'rework-loop',
   'resource-clash', 'transfer', 'combined']
 const demoNames = ['tsi_chem_review_demo', 'tsi_chem_review_scaleup', 'tsi_chem_review_lineage',
-  'tsi_chem_compare_routes']
+  'tsi_chem_compare_routes', 'tsi_chem_plan_routes']
 const active = { signal: new AbortController().signal }
 
 function mount(summaryPath) {
@@ -164,9 +164,31 @@ test('raw invocations reject non-demo arguments without echoing their contents',
   }
 })
 
+test('multi-step review only accepts the fixed catalogue and two supply boundaries', async () => {
+  const tool = registeredTool(4)
+  const index = loadPrecedents(process.env.TSI_ORD_INDEX)
+  assert.equal(tool.parameters.additionalProperties, false)
+  assert.deepEqual(tool.parameters.required, ['targetId'])
+  assert.deepEqual(tool.parameters.properties.supply.enum, ['expand', 'buy-acid'])
+  for (const targetId of ['BA', 'EB', 'MS', 'PA']) {
+    for (const options of [{}, { supply: 'expand' }, { supply: 'buy-acid' }]) {
+      const args = Object.freeze({ targetId, ...options })
+      const result = await tool.execute(args, active)
+      assert.deepEqual(result, reviewPlan(targetId, options, index))
+      assert.equal(result.authorized, false)
+      assert.deepEqual(JSON.parse(tool.output.render(args, result)[0].text), result)
+    }
+  }
+  for (const args of [null, [], {}, { targetId: 'other' }, { targetId: 'BA', supply: null },
+    { targetId: 'EB', site: 'transfer' }, { targetId: 'BA', path: 'private' },
+    { get targetId() { throw new Error('do not call') } }, Object.create({ targetId: 'BA' })]) {
+    await assert.rejects(tool.execute(args, active), TypeError)
+  }
+})
+
 test('cancelled calls do not dispatch', async () => {
   for (const tool of mount()) {
-    const args = tool.name === 'tsi_chem_compare_routes' ? { targetId: 'BA' } : { scenario: 'baseline' }
+    const args = tool.name.endsWith('_routes') ? { targetId: 'BA' } : { scenario: 'baseline' }
     await assert.rejects(tool.execute(args, { signal: AbortSignal.abort() }), { name: 'AbortError' })
   }
 })
