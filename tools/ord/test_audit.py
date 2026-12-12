@@ -33,6 +33,12 @@ def normalized(r, index=1):
 
 
 class RecordTests(unittest.TestCase):
+    def test_optional_structure_diagnostic_preserves_multiplicity(self):
+        from check_structures import canonical, groups, merges
+        self.assertEqual(canonical("C"), "C")
+        self.assertEqual(groups([("A", "B"), ("A", "B"), ("A", "B", "B")])["distinct"], 2)
+        self.assertEqual(merges([("x", "X"), ("x", "X"), ("y", "X")]), 1)
+
     def test_missing_corrupt_or_mismatched_ids_preserve_row_number(self):
         for outer, payload, reason in [
             ("", fixture().SerializeToString(), "id_missing"),
@@ -139,6 +145,16 @@ class RecordTests(unittest.TestCase):
 
 @unittest.skipUnless(os.getenv("TSI_ORD_SOURCE"), "Optional ORD file not supplied")
 class IntegrationTests(unittest.TestCase):
+    def test_structure_check_against_local_snapshot(self):
+        from check_structures import check
+        result = check(Path(os.environ["TSI_ORD_SOURCE"]))
+        self.assertEqual(result["rows"], 750)
+        self.assertEqual(result["all"]["occurrences"], 5239)
+        self.assertEqual(result["reactants"]["p1_key_mismatches"], 0)
+        self.assertEqual(result["reactants"]["raw"]["distinct"], 471)
+        self.assertEqual(result["reactants"]["excluded_rows"], 0)
+        self.assertFalse(result["authorized"])
+
     def test_fixed_snapshot_and_all_report_hashes(self):
         source = Path(os.environ["TSI_ORD_SOURCE"])
         with tempfile.TemporaryDirectory() as tmp:

@@ -23,6 +23,12 @@ function onGrid(value, power) {
   return BigInt(match[1] + fraction) * 10n ** BigInt(9 + power - fraction.length)
 }
 
+// Shared with the lineage ledger. A count is in billionths of a gram.
+export function massTicks(amount, unit) {
+  const spec = units.get(unit)
+  return spec?.[0] === 'mass' ? onGrid(amount, spec[1]) : null
+}
+
 function interval(port) {
   const unit = units.get(port?.unit)
   if (!unit || quantities.get(port.quantity) !== unit[0]) return null

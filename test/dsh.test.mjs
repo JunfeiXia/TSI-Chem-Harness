@@ -5,11 +5,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { apply, createHarness, inject, name } from '../src/dsh/index.mjs'
-import { scaleupDemo } from '../src/index.mjs'
+import { lineageDemo, scaleupDemo } from '../src/index.mjs'
 
 const scenarios = ['baseline', 'transfer', 'conflict', 'unknown']
 const scaleupCases = ['baseline', 'handoff-gap', 'equipment-gap', 'compliance-gap', 'transfer', 'combined']
-const demoNames = ['tsi_chem_review_demo', 'tsi_chem_review_scaleup']
+const lineageCases = ['baseline', 'overdraw', 'merge-mismatch', 'recycle-gap', 'rework-loop',
+  'resource-clash', 'transfer', 'combined']
+const demoNames = ['tsi_chem_review_demo', 'tsi_chem_review_scaleup', 'tsi_chem_review_lineage']
 const active = { signal: new AbortController().signal }
 
 function mount(summaryPath) {
@@ -32,13 +34,13 @@ function registeredTool(index = 0) {
   return tools[index]
 }
 
-test('the package patch mounts the exported Cordis plugin and both built-in review tools', () => {
+test('the package patch mounts the exported Cordis plugin and all built-in review tools', () => {
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
   const patch = readFileSync(new URL('../' + pkg.dsh.bundle.patch, import.meta.url), 'utf8')
   assert.equal(pkg.name, name)
   assert.ok(patch.split(/\r?\n/).some(line => line.trim() === 'name: ' + name))
   assert.deepEqual(inject, ['tools'])
-  for (const [index, choices] of [scenarios, scaleupCases].entries()) {
+  for (const [index, choices] of [scenarios, scaleupCases, lineageCases].entries()) {
     const tool = registeredTool(index)
     assert.equal(tool.parameters.additionalProperties, false)
     assert.deepEqual(tool.parameters.properties.scenario.enum, choices)
@@ -60,23 +62,26 @@ test('native rendering and programmatic values preserve the same synthetic repor
   }
 })
 
-test('scale-up reports retain all three assessments and never grant approval', async () => {
-  const tool = registeredTool(1)
+async function checkReport(tool, run, choices, contract, policy, domains) {
   const schema = tool.output.schema
-  assert.equal(schema.properties.contract.const, 'tsi.scaleup/1')
-  assert.equal(schema.properties.policy.const, 'synthetic-pilot/1')
+  assert.equal(schema.properties.contract.const, contract)
+  assert.equal(schema.properties.policy.const, policy)
   assert.equal(schema.properties.authorized.const, false)
   assert.equal(schema.properties.synthetic.const, true)
-  assert.deepEqual(schema.properties.domains.required, ['handoff', 'equipment', 'compliance'])
-  for (const scenario of scaleupCases) {
+  assert.deepEqual(schema.properties.domains.required, domains)
+  assert.equal(schema.properties.domains.additionalProperties, false)
+  for (const scenario of choices) {
     const args = Object.freeze({ scenario })
     const value = await tool.execute(args, active)
-    assert.deepEqual(value, scaleupDemo(scenario))
-    assert.equal(value.contract, 'tsi.scaleup/1')
-    assert.equal(value.policy, 'synthetic-pilot/1')
+    assert.deepEqual(value, run(scenario))
+    assert.equal(value.scenario, scenario)
+    assert.equal(value.contract, contract)
+    assert.equal(value.policy, policy)
     assert.equal(value.synthetic, true)
     assert.equal(value.authorized, false)
     assert.ok(schema.required.every(key => Object.hasOwn(value, key)))
+    assert.ok(schema.properties.status.enum.includes(value.status))
+    assert.deepEqual(Object.keys(value.domains).sort(), [...domains].sort())
     for (const domain of schema.properties.domains.required) {
       assert.ok(schema.properties.status.enum.includes(value.domains[domain]))
     }
@@ -84,10 +89,21 @@ test('scale-up reports retain all three assessments and never grant approval', a
     assert.ok(Array.isArray(value.gaps))
     assert.deepEqual(JSON.parse(tool.output.render(args, value)[0].text), value)
   }
+}
+
+test('scale-up reports retain all three assessments and never grant approval', async () => {
+  await checkReport(registeredTool(1), scaleupDemo, scaleupCases, 'tsi.scaleup/1',
+    'synthetic-pilot/1', ['handoff', 'equipment', 'compliance'])
+})
+
+test('lineage reports retain batch, schedule and pilot findings without granting approval', async () => {
+  await checkReport(registeredTool(2), lineageDemo, lineageCases, 'tsi.lineage/1',
+    'synthetic-lineage/1', ['lineage', 'schedule', 'pilot'])
 })
 
 test('raw invocations reject non-demo arguments without echoing their contents', async () => {
-  for (const [tool, otherCase] of [[registeredTool(), 'combined'], [registeredTool(1), 'conflict']]) {
+  for (const [tool, otherCase] of [[registeredTool(), 'combined'], [registeredTool(1), 'overdraw'],
+    [registeredTool(2), 'equipment-gap']]) {
     for (const args of [null, [], {}, 'baseline', { scenario: null }, { scenario: '../secret' },
       { scenario: 'baseline', path: 'secret' }, { scenario: 'baseline', authorized: true },
       { get scenario() { throw new Error('secret') } },
@@ -139,7 +155,8 @@ test('verified external ORD summary is loaded once and exposed without tool argu
     unlinkSync(copy)
     assert.deepEqual(tools.map(tool => tool.name), [...demoNames, 'tsi_chem_review_ord'])
     assert.deepEqual(await tools[1].execute({ scenario: 'transfer' }, active), scaleupDemo('transfer'))
-    const tool = tools[2]
+    assert.deepEqual(await tools[2].execute({ scenario: 'transfer' }, active), lineageDemo('transfer'))
+    const tool = tools.at(-1)
     const value = await tool.execute({}, active)
     assert.deepEqual(value, expected)
     assert.equal(value.synthetic, false)

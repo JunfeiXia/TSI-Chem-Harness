@@ -13,11 +13,16 @@ const dist = [
   'docs/scaleup.md', 'src/scaleup.mjs', 'src/scaleup-cli.mjs',
   'src/core/transfer.mjs', 'src/core/equipment.mjs', 'src/core/compliance.mjs',
   'src/providers/scaleup.mjs', 'src/providers/equipment.mjs', 'src/providers/compliance.mjs',
+  'docs/lineage.md', 'src/lineage.mjs', 'src/lineage-cli.mjs', 'src/providers/lineage.mjs',
+  'src/core/ledger.mjs', 'src/core/schedule.mjs',
   'src/dsh/index.mjs', 'src/index.mjs', 'src/providers/synthetic.mjs'
 ]
 const repo = [...dist, '.gitattributes', '.gitignore', '.github/workflows/ci.yml',
   'package-lock.json', 'scripts/check-distribution.mjs', 'test/core.test.mjs', 'test/dsh.test.mjs',
   'test/scaleup.test.mjs', 'test/equipment.test.mjs', 'test/compliance.test.mjs',
+  'test/lineage.test.mjs', 'test/schedule.test.mjs', 'test/blind.test.mjs', 'test/replay.test.mjs',
+  'tools/evaluation/blind.mjs', 'tools/evaluation/cases.mjs', 'tools/evaluation/replay.mjs',
+  'tools/ord/check_structures.py',
   'tools/ord/audit.py', 'tools/ord/records.py', 'tools/ord/requirements.txt', 'tools/ord/test_audit.py']
 
 const exec = (command, args) => execFileSync(command, args, { cwd, encoding: 'utf8' })

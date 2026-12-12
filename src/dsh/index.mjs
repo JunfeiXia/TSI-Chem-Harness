@@ -2,7 +2,9 @@
 import { createHash } from 'node:crypto'
 import { closeSync, constants, fstatSync, lstatSync, openSync, readSync } from 'node:fs'
 import { isAbsolute } from 'node:path'
-import { createHarness, scaleupDemo, scaleupScenarios, scenarios } from '../index.mjs'
+import {
+  createHarness, lineageDemo, lineageScenarios, scaleupDemo, scaleupScenarios, scenarios,
+} from '../index.mjs'
 
 export { createHarness }
 export const name = 'tsi-chem-harness'
@@ -78,6 +80,21 @@ function registerSummary(ctx, path) {
 
 const reviewStatus = { type: 'string', enum: ['REVIEWABLE', 'NEEDS_REVIEW', 'CONFLICT'] }
 
+function gapSchema(contract, policy, domains) {
+  return {
+    contract: { type: 'string', const: contract },
+    policy: { type: 'string', const: policy },
+    domains: {
+      type: 'object',
+      properties: Object.fromEntries(domains.map(domain => [domain, reviewStatus])),
+      required: domains,
+      additionalProperties: false,
+    },
+    findings: { type: 'array', items: { type: 'object' } },
+    gaps: { type: 'array', items: { type: 'object' } },
+  }
+}
+
 // The registry does not validate raw ToolDefinition arguments. Each demo
 // accepts only its own built-in scenario names, including programmatic calls.
 function registerDemo(ctx, name, description, choices, run, extra = {}) {
@@ -126,17 +143,11 @@ export function apply(ctx) {
     scenarios, createHarness().demo)
   registerDemo(ctx, 'tsi_chem_review_scaleup',
     'Review a synthetic multi-step lab-to-pilot handoff, equipment fit and compliance evidence. Read-only gap report, never an approval.',
-    scaleupScenarios, scaleupDemo, {
-      contract: { type: 'string', const: 'tsi.scaleup/1' },
-      policy: { type: 'string', const: 'synthetic-pilot/1' },
-      domains: {
-        type: 'object',
-        properties: { handoff: reviewStatus, equipment: reviewStatus, compliance: reviewStatus },
-        required: ['handoff', 'equipment', 'compliance'],
-        additionalProperties: false,
-      },
-      findings: { type: 'array', items: { type: 'object' } },
-      gaps: { type: 'array', items: { type: 'object' } },
-    })
+    scaleupScenarios, scaleupDemo,
+    gapSchema('tsi.scaleup/1', 'synthetic-pilot/1', ['handoff', 'equipment', 'compliance']))
+  registerDemo(ctx, 'tsi_chem_review_lineage',
+    'Review synthetic batch lineage, resource scheduling and pilot evidence. Read-only gap report, never an approval.',
+    lineageScenarios, lineageDemo,
+    gapSchema('tsi.lineage/1', 'synthetic-lineage/1', ['lineage', 'schedule', 'pilot']))
   registerSummary(ctx, process.env.TSI_ORD_SUMMARY)
 }

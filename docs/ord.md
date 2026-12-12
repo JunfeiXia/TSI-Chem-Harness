@@ -67,6 +67,10 @@ npm run check
 - 分开统计 ID、原始字节和反应物组合的重复。每个反应物须有唯一可用的 SMILES，按原文排序并保留重数。未实施结构规范化、盐型合并、限量试剂复核或工艺等价性判定。
 - 该快照只有单步记录。没有依据从中推断同批连续工序、目标设备适配或中试许可。扩展其他来源时先核定授权、版本、字段和测试，再单独更新摘要。
 
+## 可选结构字符串复核
+
+在上面的 ORD 虚拟环境中运行 `& $py -B tools/ord/check_structures.py $source`。检查器使用该环境的 RDKit，在本地解析、规范化、再次解析并比较规范字符串，输出汇总 JSON 和版本信息。脚本检查反应物组合的分组数量与合并情况，保留重复反应物。不导出结构，也不改写 P1 原始分组键。规范串一致不能证明物料身份、批次可替代或反应可以放大。
+
 ## 来源与再使用
 
 数据来自 Open Reaction Database Project 的 [The Open Reaction Database](https://doi.org/10.5281/zenodo.4321713) 和 [750 AstraZeneca ELN dataset](https://open-reaction-database.org/datasets/ord_dataset-00005539a1e04c809a9a78647bea649c)，参考 [Kearnes 等的 ORD 论文](https://doi.org/10.1021/jacs.1c09820)以及样本关联的 [Saebi 等预印本](https://doi.org/10.26434/chemrxiv.14589498.v2)。文件与关联研究的记录范围需分别核实。

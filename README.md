@@ -1,6 +1,8 @@
 # TSI Chem Harness
 
-面向有机合成与精细化工研发的 DeepSeek Harness 只读插件。`0.1.0-alpha.3` 提供三种只读审查方式。
+面向有机合成与精细化工研发的 DeepSeek Harness 只读插件。`0.1.0-alpha.4` 提供四种只读审查方式。
+
+- **[批次谱系与排程](docs/lineage.md)** 从中试末批追踪分流、合批、返工和回收。核对每批可用量和总分配量、证据范围、工序先后、设备独占与共用资源峰值。
 
 - **[小试到中试的工艺交接](docs/scaleup.md)** 使用三步虚构路线和六个案例，分别核查批次交接、设备及共享资源、合规材料。输出逐段状态、证据引用、责任岗位和复核动作。
 
@@ -16,10 +18,14 @@
 ```sh
 npm ci --offline --ignore-scripts --no-audit --no-fund
 npm run check
+npm run lineage -- overdraw
+npm run evaluate
 npm run scaleup -- combined
 npm run scaleup -- transfer --json
 npm run demo -- transfer
 ```
+
+`npm run lineage -- overdraw` 展示单步账目平衡、全流程重复分配的情景。`npm run evaluate` 在源码仓库中运行 [40 个公开虚构回放](docs/lineage.md)，没有真人评分。
 
 `npm run scaleup -- combined` 展示分析方法冲突、资源并发超额和明确否决同时存在时的十项缺口。查看完整[六个情景与判定规则](docs/scaleup.md)。以下是保留的 `npm run demo` 单项演示。
 
@@ -41,7 +47,7 @@ dsh plugin --profile tsi-sandbox add --offline --ignore-scripts $tgz
 dsh --profile tsi-sandbox --dump-config
 ```
 
-在测试配置中调用 `tsi_chem_review_scaleup`，参数形如 `{"scenario":"combined"}`。原有 `tsi_chem_review_demo` 仍可使用 `{"scenario":"transfer"}`。工具返回逐项原因、证据引用、责任角色、阶段结果与输入摘要。命令行查看配置可以确认装载清单，实际调用还依赖宿主服务。尚未验证聊天模型选用工具、Web 或 TUI 全流程。
+在测试配置中调用 `tsi_chem_review_lineage`，参数形如 `{"scenario":"combined"}`。也可调用 `tsi_chem_review_scaleup` 和 `tsi_chem_review_demo`。工具返回逐项原因、证据引用、责任角色、阶段结果与输入摘要。命令行查看配置可以确认装载清单，实际调用还依赖宿主服务。尚未验证聊天模型选用工具、Web 或 TUI 全流程。
 
 ## 开发与许可
 
