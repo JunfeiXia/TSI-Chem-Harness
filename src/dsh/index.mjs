@@ -4,7 +4,7 @@ import { closeSync, constants, fstatSync, lstatSync, openSync, readSync } from '
 import { isAbsolute } from 'node:path'
 import {
   compareRoutes, createHarness, lineageDemo, lineageScenarios, routeModes, routeSites,
-  loadPrecedents, planSupplies, reviewPlan,
+  engineeringChanges, loadPrecedents, planSupplies, reviewEngineering, reviewPlan,
   scaleupDemo, scaleupScenarios, scenarios, targetIds,
 } from '../index.mjs'
 
@@ -141,8 +141,14 @@ function registerDemo(ctx, name, description, choices, run, extra = {}) {
 
 const routeChoices = { targetId: targetIds, mode: routeModes, site: routeSites }
 
+function enumProperties(choices) {
+  return Object.fromEntries(Object.entries(choices).map(([key, values]) =>
+    [key, { type: 'string', enum: [...values] }]))
+}
+
 function parseRouteArgs(args, choices = routeChoices) {
-  if (!args || typeof args !== 'object' || Array.isArray(args)) return
+  if (!args || typeof args !== 'object' || Array.isArray(args) ||
+      ![Object.prototype, null].includes(Object.getPrototypeOf(args))) return
   const inputs = {}
   for (const key of Reflect.ownKeys(args)) {
     const value = Object.getOwnPropertyDescriptor(args, key)?.value
@@ -163,8 +169,7 @@ function routeSummary(report) {
 }
 
 function registerRoutes(ctx) {
-  const properties = Object.fromEntries(Object.entries(routeChoices).map(([key, choices]) =>
-    [key, { type: 'string', enum: [...choices] }]))
+  const properties = enumProperties(routeChoices)
   ctx.tools.register({
     name: 'tsi_chem_compare_routes',
     description: 'Compare built-in synthetic route candidates by target, preference and site. Read-only ranking, never an operational approval.',
@@ -212,8 +217,7 @@ function registerRoutes(ctx) {
 
 function registerPlans(ctx) {
   const choices = { targetId: targetIds, supply: planSupplies }
-  const properties = Object.fromEntries(Object.entries(choices).map(([key, values]) =>
-    [key, { type: 'string', enum: [...values] }]))
+  const properties = enumProperties(choices)
   let index
   try {
     index = loadPrecedents(process.env.TSI_ORD_INDEX)
@@ -251,6 +255,73 @@ function registerPlans(ctx) {
   })
 }
 
+// The digests identify the complete reports, including records omitted here.
+const gapLimit = 8
+function engineeringSummary({ contract, targetId, synthetic, authorized, options, planDigest, digest, eligible, routes }) {
+  return {
+    contract, targetId, synthetic, authorized, options, planDigest, digest, eligible,
+    routes: routes.map(({ id, name, status, domains, steps, gaps, digest }) => {
+      const visible = gaps.length <= gapLimit ? gaps : gaps.toSorted((a, b) =>
+        Number(b.status === 'BLOCK') - Number(a.status === 'BLOCK')).slice(0, gapLimit)
+      return {
+        id, name, status, domains, digest,
+        steps: steps.map(({ id, name, local, chain, dependsOn }) => ({ id, name, local, chain, dependsOn })),
+        gaps: visible.map(({ id, domain, step, status, reason, owner, action, refs }) =>
+          ({ id, domain, step, status, reason, owner, action, refs })),
+        remainingGaps: gaps.length - visible.length,
+      }
+    }),
+  }
+}
+
+function registerEngineering(ctx) {
+  const choices = { targetId: targetIds, supply: planSupplies, change: engineeringChanges, site: routeSites }
+  const properties = enumProperties(choices)
+  const { targetId, ...options } = properties
+  const closed = properties => ({
+    type: 'object', properties, required: Object.keys(properties), additionalProperties: false,
+  })
+  const string = { type: 'string' }
+  const ids = { type: 'array', items: string }
+  const domains = ['supply', 'handoff', 'equipment', 'compliance', 'lineage']
+  const route = closed({
+    id: string, name: string, status: reviewStatus, digest: string,
+    domains: closed(Object.fromEntries(domains.map(domain => [domain, reviewStatus]))),
+    steps: { type: 'array', items: closed({
+      id: string, name: string, local: reviewStatus, chain: reviewStatus, dependsOn: ids,
+    }) },
+    gaps: { type: 'array', items: closed({
+      id: string, domain: { type: 'string', enum: domains },
+      step: { description: 'Affected step ID or null for route-level findings.' },
+      status: { type: 'string', enum: ['BLOCK', 'UNKNOWN', 'CONDITIONAL'] },
+      reason: string, owner: string, action: string, refs: ids,
+    }) },
+    remainingGaps: { type: 'integer' },
+  })
+  ctx.tools.register({
+    name: 'tsi_chem_review_engineering',
+    description: 'Review synthetic route dependencies, supply changes, lab-to-pilot handoff, equipment fit and compliance. ' +
+      `Up to ${gapLimit} gaps per route, BLOCK first if truncated. Read-only, no operational approval.`,
+    parameters: { type: 'object', properties, required: ['targetId'], additionalProperties: false },
+    output: {
+      schema: closed({
+        contract: { type: 'string', const: 'tsi.engineering/1' }, targetId,
+        synthetic: { type: 'boolean', const: true }, authorized: { type: 'boolean', const: false },
+        options: closed(options), planDigest: string, digest: string, eligible: ids,
+        routes: { type: 'array', items: route },
+      }),
+      render(_args, value) { return [{ type: 'text', text: JSON.stringify(value) }] },
+    },
+    async execute(args, exec) {
+      exec.signal.throwIfAborted()
+      const selected = parseRouteArgs(args, choices)
+      if (!selected) throw new TypeError('Expected a built-in targetId and optional supply, change and site.')
+      const { targetId, ...options } = selected
+      return engineeringSummary(reviewEngineering(targetId, options))
+    },
+  })
+}
+
 export function apply(ctx) {
   registerDemo(ctx, 'tsi_chem_review_demo',
     'Review one built-in synthetic chemistry dossier. Read-only demo, never an operational approval. No user data or paths accepted.',
@@ -265,5 +336,6 @@ export function apply(ctx) {
     gapSchema('tsi.lineage/1', 'synthetic-lineage/1', ['lineage', 'schedule', 'pilot']))
   registerRoutes(ctx)
   registerPlans(ctx)
+  registerEngineering(ctx)
   registerSummary(ctx, process.env.TSI_ORD_SUMMARY)
 }

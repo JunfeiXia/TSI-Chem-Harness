@@ -4,6 +4,7 @@ import { compareRoutes, routeModes, routeSites } from '../chem.mjs'
 import catalog from '../providers/molecules.json' with { type: 'json' }
 import { routeFixture } from '../providers/route-evidence.mjs'
 import { planRoutes, planSupplies } from '../core/planner.mjs'
+import { engineeringChanges, reviewEngineering } from '../engineering.mjs'
 import { reviewPlan } from '../planning.mjs'
 import { loadPrecedents } from '../core/precedents.mjs'
 import pkg from '../../package.json' with { type: 'json' }
@@ -40,7 +41,34 @@ function snapshot(id, site) {
   return { header, routes, modes, exercises }
 }
 
+// Many scenarios cite identical records. Pool only byte-identical rows and
+// keep their order so the browser can export the exact core snapshot.
+function engineeringSnapshots() {
+  const rows = []
+  const seen = new Map()
+  function intern(row) {
+    const key = JSON.stringify(row)
+    if (!seen.has(key)) {
+      seen.set(key, rows.length)
+      rows.push(row)
+    }
+    return seen.get(key)
+  }
+  const views = {}
+  for (const { id } of catalog.targets) for (const site of routeSites) {
+    for (const supply of planSupplies) for (const change of engineeringChanges) {
+      const view = reviewEngineering(id, { site, supply, change })
+      for (const r of view.routes) {
+        for (const key of ['findings', 'gaps', 'records', 'links', 'assets']) r[key] = r[key].map(intern)
+      }
+      views[[id, site, supply, change].join('/')] = view
+    }
+  }
+  return { views, rows }
+}
+
 const text = name => readFileSync(new URL(name, import.meta.url), 'utf8')
+let engineering
 let reports
 export function buildPage(token = '', index = loadPrecedents()) {
   if (!/^[a-zA-Z0-9_-]*$/.test(token)) throw new TypeError('Invalid local token')
@@ -51,11 +79,13 @@ export function buildPage(token = '', index = loadPrecedents()) {
     Object.fromEntries(planSupplies.map(supply => [supply, reviewPlan(t.id, { supply }, index)]))]))
   const diagrams = Object.fromEntries(catalog.targets.flatMap(t =>
     planRoutes(t.id).molecules.map(m => [m.id, m.svg])))
-  const data = JSON.stringify({ version: pkg.version, catalog, reports, plans, diagrams }).replaceAll('<', '\\u003c')
+  engineering ??= engineeringSnapshots()
+  const data = JSON.stringify({ version: pkg.version, catalog, reports, plans, diagrams, engineering }).replaceAll('<', '\\u003c')
   const page = `<title>TSI Chem · 化学研发工作台</title>
 <link rel="icon" href="data:,">
 <style>${text('ui.css')}
-${text('plan.css')}</style></head>
+${text('plan.css')}
+${text('engineering.css')}</style></head>
 <body>
 <header id="header"></header>
 <main id="main"></main>
@@ -64,7 +94,10 @@ ${text('plan.css')}</style></head>
 <div id="toast" role="status" hidden></div>
 <script type="application/json" id="data">${data}</script>
 <script>${text('app.js')}
-${text('plan-ui.js')}</script>
+${text('plan-ui.js')}
+${text('engineering-ui.js')}
+openBookmark()
+render()</script>
 </body></html>`
   const connect = token ? "'self'" : "'none'"
   return `<!doctype html><html lang="zh-CN"><head>

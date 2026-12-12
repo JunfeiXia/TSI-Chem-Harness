@@ -5,14 +5,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { apply, createHarness, inject, name } from '../src/dsh/index.mjs'
-import { compareRoutes, lineageDemo, scaleupDemo, reviewPlan, loadPrecedents } from '../src/index.mjs'
+import { compareRoutes, lineageDemo, scaleupDemo, reviewEngineering, reviewPlan, loadPrecedents } from '../src/index.mjs'
 
 const scenarios = ['baseline', 'transfer', 'conflict', 'unknown']
 const scaleupCases = ['baseline', 'handoff-gap', 'equipment-gap', 'compliance-gap', 'transfer', 'combined']
 const lineageCases = ['baseline', 'overdraw', 'merge-mismatch', 'recycle-gap', 'rework-loop',
   'resource-clash', 'transfer', 'combined']
 const demoNames = ['tsi_chem_review_demo', 'tsi_chem_review_scaleup', 'tsi_chem_review_lineage',
-  'tsi_chem_compare_routes', 'tsi_chem_plan_routes']
+  'tsi_chem_compare_routes', 'tsi_chem_plan_routes', 'tsi_chem_review_engineering']
 const active = { signal: new AbortController().signal }
 
 function mount(summaryPath) {
@@ -186,9 +186,68 @@ test('multi-step review only accepts the fixed catalogue and two supply boundari
   }
 })
 
+test('engineering summaries preserve dependency, scope and gap decisions across all route combinations', async () => {
+  const tool = registeredTool(5)
+  const targets = ['BA', 'EB', 'MS', 'PA']
+  const supplies = ['expand', 'buy-acid']
+  const changes = ['baseline', 'supplier', 'spec', 'requalified']
+  const sites = ['original', 'transfer']
+  const { properties, required, additionalProperties } = tool.parameters
+  assert.deepEqual(required, ['targetId'])
+  assert.equal(additionalProperties, false)
+  assert.deepEqual(properties.targetId.enum, targets)
+  assert.deepEqual(properties.supply.enum, supplies)
+  assert.deepEqual(properties.change.enum, changes)
+  assert.deepEqual(properties.site.enum, sites)
+  const choices = [{}, { change: 'supplier' }, { site: 'transfer' }, { supply: 'buy-acid' }]
+  for (const supply of supplies) for (const change of changes) for (const site of sites) {
+    choices.push({ supply, change, site })
+  }
+  for (const targetId of targets) {
+    for (const choice of choices) {
+      const args = Object.freeze({ targetId, ...choice })
+      const value = await tool.execute(args, active)
+      const { options, planDigest, digest, eligible, routes } = reviewEngineering(targetId, choice)
+      assert.deepEqual(value, {
+        contract: 'tsi.engineering/1', synthetic: true, authorized: false,
+        targetId, options, planDigest, digest, eligible,
+        routes: routes.map(({ id, name, status, domains, steps, gaps, digest }) => {
+          const priority = gaps.length <= 8 ? gaps :
+            [...gaps.filter(g => g.status === 'BLOCK'), ...gaps.filter(g => g.status !== 'BLOCK')]
+          assert.ok(priority.slice(8).every(g => g.status !== 'BLOCK'), 'A catalogue conflict would be hidden')
+          return {
+            id, name, status, domains, digest,
+            steps: steps.map(({ id, name, local, chain, dependsOn }) => ({ id, name, local, chain, dependsOn })),
+            gaps: priority.slice(0, 8).map(({ id, domain, step, status, reason, owner, action, refs }) =>
+              ({ id, domain, step, status, reason, owner, action, refs })),
+            remainingGaps: Math.max(0, gaps.length - 8),
+          }
+        }),
+      })
+      assert.deepEqual(JSON.parse(tool.output.render(args, value)[0].text), value)
+    }
+  }
+})
+
+test('engineering review rejects paths, overrides and invalid enum values without reading or echoing them', async () => {
+  const tool = registeredTool(5)
+  const valid = { targetId: 'BA' }
+  for (const args of [null, [], {}, 'BA', { targetId: '../secret' }, { change: 'supplier' },
+    { ...valid, site: 'secret' }, { ...valid, supply: 'secret' }, { ...valid, change: 'secret' },
+    { ...valid, supply: null }, { ...valid, site: undefined }, { ...valid, change: ['spec'] },
+    { ...valid, path: 'secret' }, { ...valid, index: 'secret' }, { ...valid, authorized: true },
+    { ...valid, records: [] }, { ...valid, mode: 'cost' }, { ...valid, [Symbol('extra')]: 'secret' },
+    { get targetId() { throw new Error('secret') } }, { ...valid, get site() { throw new Error('secret') } },
+    Object.create(valid), Object.assign(Object.create({ change: 'supplier' }), valid)]) {
+    await assert.rejects(tool.execute(args, active), {
+      name: 'TypeError', message: 'Expected a built-in targetId and optional supply, change and site.',
+    })
+  }
+})
+
 test('cancelled calls do not dispatch', async () => {
   for (const tool of mount()) {
-    const args = tool.name.endsWith('_routes') ? { targetId: 'BA' } : { scenario: 'baseline' }
+    const args = tool.parameters.properties.targetId ? { targetId: 'BA' } : { scenario: 'baseline' }
     await assert.rejects(tool.execute(args, { signal: AbortSignal.abort() }), { name: 'AbortError' })
   }
 })

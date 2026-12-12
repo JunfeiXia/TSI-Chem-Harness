@@ -13,6 +13,7 @@ export { compareRoutes, targetIds, routeModes, routeSites } from './chem.mjs'
 export { planRoutes, planSupplies } from './core/planner.mjs'
 export { loadPrecedents } from './core/precedents.mjs'
 export { reviewPlan } from './planning.mjs'
+export { engineeringChanges, reviewEngineering } from './engineering.mjs'
 
 // Adapters are trusted code supplied at composition time, never loaded from tool arguments.
 export function createHarness({ provider = synthetic } = {}) {

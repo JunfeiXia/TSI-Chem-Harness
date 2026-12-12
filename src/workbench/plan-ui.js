@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Render snapshots made by the same planner as the DSH tool. Neither a change
-// in procurement assumptions nor a paper citation alters a pilot review.
+// in procurement assumptions nor a citation proves a process is feasible.
 function currentPlan() { return plans[state.id][state.supply] }
 function supplySwitch() {
   return `<span class="simulation">结构假设</span>${segment('supply',
@@ -112,7 +112,7 @@ function planning() {
   return `<div class="choose-route">${choose}</div>
     <div class="grid plan-grid"><div class="plan-column">
     <section class="panel"><div class="cap"><div class="row"><h2>多步路线树</h2><span class="tag">路线 ${route.id}</span></div>
-      <button class="link" data-act="page/routes">对照中试演练 ${icon('arrow', 15)}</button></div>
+      <button class="link" data-act="page/engineering">联动评审 ${icon('arrow', 15)}</button></div>
     ${planTree(path, selected)}
     <div class="sequence"><small>合成顺序</small>${steps}</div></section>
     <section class="panel shared-box"><h2>跨路线共用结构</h2>
@@ -124,7 +124,9 @@ function planning() {
       <div class="body"><div class="equation">${selected.inputs.map(identity).join(' + ')}${icon('arrow', 17)}${identity(selected.product)}</div>
       ${paperList(selected)}${ordStatus(selected)}
       <p class="limit">文献和反应记录只核对结构对应关系。整条路线未经实验、设备或放大验证。</p></div>
-    </aside></div>`
+    </aside></div>
+    <div class="legacy-context"><span>来源、交接、设备和合规请进入联动评审逐项核对。</span>
+      <button class="link" data-act="page/routes">对照独立中试演练 ${icon('arrow', 15)}</button></div>`
 }
 
 let latestOrd

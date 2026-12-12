@@ -20,6 +20,9 @@ const dist = [
   'src/workbench/app.js', 'src/workbench/cli.mjs', 'src/workbench/page.mjs',
   'src/workbench/server.mjs', 'src/workbench/ui.css',
   'docs/planning.md', 'src/planning.mjs', 'src/core/planner.mjs', 'src/core/precedents.mjs',
+  'docs/engineering.md', 'src/engineering.mjs', 'src/core/materials.mjs', 'src/core/plant.mjs',
+  'src/providers/materials.mjs', 'src/providers/plant.mjs',
+  'src/workbench/engineering-ui.js', 'src/workbench/engineering.css',
   'src/providers/steps.json', 'src/providers/literature.mjs', 'src/workbench/plan-ui.js', 'src/workbench/plan.css',
   'src/dsh/index.mjs', 'src/index.mjs', 'src/providers/synthetic.mjs'
 ]
@@ -32,6 +35,7 @@ const repo = [...dist, '.gitattributes', '.gitignore', '.github/workflows/ci.yml
   'tools/chem/build_steps.py', 'tools/chem/test_planner.py', 'tools/ord/index_reactions.py',
   'tools/ord/test_index_reactions.py', 'test/planner.test.mjs', 'test/precedents.test.mjs',
   'test/literature.test.mjs', 'test/planning.test.mjs',
+  'test/materials.test.mjs', 'test/plant.test.mjs', 'test/engineering.test.mjs',
   'tools/chem/test_engine.py', 'test/routes.test.mjs', 'test/server.test.mjs', 'test/workbench.test.mjs',
   'tools/ord/audit.py', 'tools/ord/records.py', 'tools/ord/requirements.txt', 'tools/ord/test_audit.py']
 
