@@ -1,0 +1,4 @@
+# Optional offline reader. Not installed into the Node.js plugin.
+ord-schema==0.10.2
+protobuf==6.33.6
+pyarrow==26.0.1

@@ -8,17 +8,22 @@ import { fileURLToPath } from 'node:url'
 const cwd = fileURLToPath(new URL('../', import.meta.url))
 process.chdir(cwd)
 const dist = [
-  'LICENSE', 'README.md', 'THIRD_PARTY.md', 'docs/architecture.md', 'package.json',
+  'LICENSE', 'README.md', 'THIRD_PARTY.md', 'docs/architecture.md', 'docs/ord.md', 'package.json',
   'src/cli.mjs', 'src/core/handoff.mjs', 'src/core/review.mjs', 'src/dsh/cordis.patch.yml',
   'src/dsh/index.mjs', 'src/index.mjs', 'src/providers/synthetic.mjs'
 ]
 const repo = [...dist, '.gitattributes', '.gitignore', '.github/workflows/ci.yml',
-  'package-lock.json', 'scripts/check-distribution.mjs', 'test/core.test.mjs', 'test/dsh.test.mjs']
+  'package-lock.json', 'scripts/check-distribution.mjs', 'test/core.test.mjs', 'test/dsh.test.mjs',
+  'tools/ord/audit.py', 'tools/ord/records.py', 'tools/ord/requirements.txt', 'tools/ord/test_audit.py']
 
 const exec = (command, args) => execFileSync(command, args, { cwd, encoding: 'utf8' })
 const json = file => JSON.parse(readFileSync(file, 'utf8'))
 const pkg = json('package.json')
 assert.equal(pkg.license, 'Apache-2.0')
+const readerDeps = readFileSync('tools/ord/requirements.txt', 'utf8')
+  .split(/\r?\n/).map(line => line.trim()).filter(line => line && !line.startsWith('#'))
+assert.deepEqual(readerDeps, ['ord-schema==0.10.2', 'protobuf==6.33.6', 'pyarrow==26.0.1'],
+  'Review offline reader dependencies and notices')
 assert.equal(Object.keys(json('package-lock.json').packages).length, 1, 'Review lockfile changes')
 for (const key of ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies', 'bundledDependencies']) {
   assert.equal(Object.keys(pkg[key] ?? {}).length, 0, 'Review any new dependency before distribution')
@@ -46,4 +51,5 @@ const [pack] = JSON.parse(exec(process.execPath, [
 ]))
 assert.deepEqual(pack.files.map(f => f.path).sort(), [...dist].sort(), 'Review npm pack file list')
 assert.equal(pack.bundled.length, 0)
-console.log('OK | npm files ' + dist.length + ' | expected repository files ' + repo.length + ' | dependencies 0')
+console.log('OK | npm files ' + dist.length + ' | expected repository files ' + repo.length +
+  ' | npm dependencies 0 | separate reader requirements ' + readerDeps.length)
