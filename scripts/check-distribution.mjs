@@ -1,0 +1,49 @@
+// SPDX-License-Identifier: Apache-2.0
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { existsSync, lstatSync, readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+
+const cwd = fileURLToPath(new URL('../', import.meta.url))
+process.chdir(cwd)
+const dist = [
+  'LICENSE', 'README.md', 'THIRD_PARTY.md', 'docs/architecture.md', 'package.json',
+  'src/cli.mjs', 'src/core/handoff.mjs', 'src/core/review.mjs', 'src/dsh/cordis.patch.yml',
+  'src/dsh/index.mjs', 'src/index.mjs', 'src/providers/synthetic.mjs'
+]
+const repo = [...dist, '.gitattributes', '.gitignore', '.github/workflows/ci.yml',
+  'package-lock.json', 'scripts/check-distribution.mjs', 'test/core.test.mjs', 'test/dsh.test.mjs']
+
+const exec = (command, args) => execFileSync(command, args, { cwd, encoding: 'utf8' })
+const json = file => JSON.parse(readFileSync(file, 'utf8'))
+const pkg = json('package.json')
+assert.equal(pkg.license, 'Apache-2.0')
+assert.equal(Object.keys(json('package-lock.json').packages).length, 1, 'Review lockfile changes')
+for (const key of ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies', 'bundledDependencies']) {
+  assert.equal(Object.keys(pkg[key] ?? {}).length, 0, 'Review any new dependency before distribution')
+}
+assert.equal(createHash('sha256').update(readFileSync('LICENSE')).digest('hex'),
+  'cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30', 'Check license text')
+for (const path of repo) {
+  const parts = path.split('/')
+  for (let i = 1; i <= parts.length; i++) {
+    assert.ok(!lstatSync(parts.slice(0, i).join('/')).isSymbolicLink(), 'Link in ' + path)
+  }
+  assert.ok(lstatSync(path).isFile(), path)
+}
+if (existsSync('.git')) {
+  const files = exec('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'])
+    .split('\0').filter(Boolean)
+  assert.deepEqual([...new Set(files)].sort(), [...repo].sort(), 'Review Git file list')
+  assert.ok(!/^120000 /m.test(exec('git', ['ls-files', '-s'])), 'Symlink in Git index')
+} else {
+  console.warn('No local Git metadata. Verify the repository inventory in a checkout before pushing.')
+}
+assert.ok(process.env.npm_execpath, 'Run this check via npm run check')
+const [pack] = JSON.parse(exec(process.execPath, [
+  process.env.npm_execpath, 'pack', '--dry-run', '--ignore-scripts', '--json', '--offline'
+]))
+assert.deepEqual(pack.files.map(f => f.path).sort(), [...dist].sort(), 'Review npm pack file list')
+assert.equal(pack.bundled.length, 0)
+console.log('OK | npm files ' + dist.length + ' | expected repository files ' + repo.length + ' | dependencies 0')

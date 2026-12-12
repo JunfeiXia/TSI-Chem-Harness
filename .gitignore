@@ -1,0 +1,17 @@
+node_modules/
+*.tgz
+*.log
+.env*
+*.pem
+*.key
+*.pfx
+*.sqlite*
+*.db
+local/
+private/
+datasets/
+models/
+artifacts/
+coverage/
+.DS_Store
+Thumbs.db

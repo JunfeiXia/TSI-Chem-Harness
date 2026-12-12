@@ -1,0 +1,62 @@
+# 核心契约与评审范围
+
+**协议 `tsi.review/1` · 策略 `pilot-dossier/1` · 实验性接口**
+
+## 边界
+
+DSH 的 [Cordis 入口](../src/dsh/index.mjs)只注册一个演示工具。命令行和工具调用同一个 [createHarness](../src/index.mjs)。可信应用在装配时提供同步 `{ id, version, contract, load(key) }`，加载一份资料快照。评审函数不请求外部服务、不读取系统时间、不写入任何记录。宿主、适配器与调用者各自承担访问控制，包本身没有隔离外部代码的能力。
+
+```js
+import { fixture, review } from 'tsi-chem-harness/core'
+
+const dossier = fixture('baseline')
+dossier.request.envelope = 'conditions-v2'
+const result = review(dossier)
+console.log(result.findings.filter(x => x.status !== 'PASS').map(x => x.id))
+// environment, discharge, fit, shared, handoff
+```
+
+`review` 只接受声明为虚构的中试记录。活动、协议、策略、请求标识、日期窗口或事项集合非法会抛错。`synthetic` 是示例标志，不能证明数据来源。私有资料不应送入这个版本。手工添加未定义的资料字段也不会扩展检查范围。
+
+## 快照与证据
+
+[源代码中的字段清单](../src/core/review.mjs)是执行依据。每项记录需有 `item, ref, reviewer, scope, policy, state, from, until`。适配器预选当前版本。仅 `verified` 参与正向核查，匹配范围且时段相交的可追溯 `rejected` 优先判冲突，多份匹配记录无法消歧时待核。自然日按 `YYYY-MM-DD` 闭区间处理。
+
+| 视角 | 事项 | 最小匹配范围 |
+|---|---|---|
+| 设计 | `use` | 主体、场地、活动、物料清单版本 |
+| 设计 | `environment` / `discharge` | 主体、场地、同一条件版本，分别核对工艺或排放去向 |
+| 计划 | `fit` / `inspection` | 场地、设备配置版本。适配另核工艺、路径和条件版本 |
+| 计划 | `shared` | 场地、配置、路径、排期、条件版本 |
+| 结果 | `quality` / `handoff` | 工艺、批次、方法。交接另核条件版本和两个端口 |
+
+记录显式给出的其他 `scope` 限制也必须匹配，未知维度无法满足。条件版本 `envelope` 指向同一个假设集合，当前只比较标识。已有批次结果可保留为历史事实，目标装置改变后，旧结果不证明新装置适用。`scopeConfirmed` 未确认会增加一条适用性待核项。
+
+## 交接
+
+[区间比较器](../src/core/handoff.mjs)用十进制定点数比较单个封闭区间。上游输出需全部落在下游可接收范围内。相交仅表示部分覆盖。两端需对齐物料、相态、物理量、基准、证据类型，以及显式给出的批次和方法。
+
+| 物理量 | 单位 | 示例协议允许的基准 |
+|---|---|---|
+| `component_mass` | mg、g、kg | `received` 或 `dry` |
+| `yield` | % | `isolated_molar` 或 `assay_molar` |
+| `area` | % | `chromatographic_area` |
+
+端点采用非负整数或十进制字符串，整数部分至多 12 位，小数部分至多 6 位，百分数不超过 100。口径不同不自动换算。仅承认同类 `measured` 或同类 `calculated`。预测、未知单位、乱序区间、未知基准或未支持的端口字段都需复核。
+
+| 单项 | 含义 | 汇总 |
+|---|---|---|
+| `BLOCK` | 已确认冲突 | 任一出现即 `CONFLICT` |
+| `UNKNOWN` | 材料不足、范围变化或检查不支持 | 无冲突时 `NEEDS_REVIEW` |
+| `CONDITIONAL` | 时间或数值范围仅部分覆盖 | 无冲突时 `NEEDS_REVIEW` |
+| `PASS` | 该单项满足示例条件 | 全部满足才为 `REVIEWABLE` |
+
+每项返回一个主要原因。三个视角各自汇总，整体保留所有单项。输入摘要取 `SHA-256(JSON.stringify(bundle))`，键序改变可能影响摘要。它仅供同一序列化的回归比对，没有签名、身份鉴别或防篡改能力。
+
+## 迭代顺序
+
+1. 先做独立的公开反应记录导入和字段核查。多条测量全部保留，注明来源、方法、基准、缺失和失败原因。单步记录不自动组成工艺路线。
+2. 为小试证据与目标中试方案分别建模。将工艺版本与具体装置分开，增加带版本的输入要求、输出保证、过程安全证据和联合约束，覆盖同批物料分配、共享资源及变更影响。
+3. 用按来源、底物组合和时间隔离的人工标注集做盲测。独立评估设计、计划、结果。优先检查严重冲突漏报，再看待核率、耗时和成本。
+
+当前未实现真实记录导入、法规适用性判定、工程计算、过程安全分析、联合求解或放行。扩展到真实数据前应另行定义经过鉴权的输入协议，并经过领域专家验证。
