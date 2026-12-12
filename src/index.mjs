@@ -5,6 +5,8 @@ import { synthetic, scenarios } from './providers/synthetic.mjs'
 export { contract, policy, checks, review } from './core/review.mjs'
 export { compareHandoff } from './core/handoff.mjs'
 export { fixture, scenarios } from './providers/synthetic.mjs'
+export { scaleupScenarios, scaleupFixture } from './providers/scaleup.mjs'
+export { scaleupDemo, reviewScaleup } from './scaleup.mjs'
 
 // Adapters are trusted code supplied at composition time, never loaded from tool arguments.
 export function createHarness({ provider = synthetic } = {}) {

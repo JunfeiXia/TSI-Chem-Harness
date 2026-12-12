@@ -1,11 +1,13 @@
 # TSI Chem Harness
 
-面向有机合成与精细化工研发的 DeepSeek Harness 只读插件。`0.1.0-alpha.2` 提供两种独立的审查方式。
+面向有机合成与精细化工研发的 DeepSeek Harness 只读插件。`0.1.0-alpha.3` 提供三种只读审查方式。
+
+- **[小试到中试的工艺交接](docs/scaleup.md)** 使用三步虚构路线和六个案例，分别核查批次交接、设备及共享资源、合规材料。输出逐段状态、证据引用、责任岗位和复核动作。
 
 - **中试资料演示**使用四份虚构记录，检查换线或更改条件后哪些证据需要重查。`REVIEWABLE` 仅表示示例清单已齐，可提交人工评审。演示标识为 `synthetic: true`。
 - **[ORD 公开数据审查](docs/ord.md)** 使用可选的离线读取器核对一份固定的公开 Parquet 文件，生成逐行证据和问题清单。宿主显式配置后，可以用 `tsi_chem_review_ord` 查看经校验的摘要，标识为 `synthetic: false`。
 
-两者均返回 `authorized: false`。模型无法指定文件、执行读取脚本或下达设备指令。不得据此作出试验、安全、合规或设备使用决定。
+所有工具均返回 `authorized: false`。模型无法指定文件、执行读取脚本或下达设备指令。不得据此作出试验、安全、合规或设备使用决定。
 
 ## 离线运行
 
@@ -14,8 +16,12 @@
 ```sh
 npm ci --offline --ignore-scripts --no-audit --no-fund
 npm run check
+npm run scaleup -- combined
+npm run scaleup -- transfer --json
 npm run demo -- transfer
 ```
+
+`npm run scaleup -- combined` 展示分析方法冲突、资源并发超额和明确否决同时存在时的十项缺口。查看完整[六个情景与判定规则](docs/scaleup.md)。以下是保留的 `npm run demo` 单项演示。
 
 | 情景 | 汇总状态 | 重点查看 |
 |---|---|---|
@@ -35,11 +41,11 @@ dsh plugin --profile tsi-sandbox add --offline --ignore-scripts $tgz
 dsh --profile tsi-sandbox --dump-config
 ```
 
-在测试配置中调用 `tsi_chem_review_demo`，唯一参数形如 `{"scenario":"transfer"}`。工具返回逐项原因、证据引用、责任角色、阶段结果与输入摘要。命令行查看配置可以确认装载清单，实际调用还依赖宿主服务。尚未验证聊天模型选用工具、Web 或 TUI 全流程。
+在测试配置中调用 `tsi_chem_review_scaleup`，参数形如 `{"scenario":"combined"}`。原有 `tsi_chem_review_demo` 仍可使用 `{"scenario":"transfer"}`。工具返回逐项原因、证据引用、责任角色、阶段结果与输入摘要。命令行查看配置可以确认装载清单，实际调用还依赖宿主服务。尚未验证聊天模型选用工具、Web 或 TUI 全流程。
 
 ## 开发与许可
 
 - [核心契约和演进计划](docs/architecture.md)说明了证据范围、交接判定与已知限制。
-- [源码](src/index.mjs)提供可复用的核心接口。DSH 只负责展示与调用，新增规则写入核心，并补上[回归测试](test/core.test.mjs)。
+- [源码](src/index.mjs)提供可复用的核心接口。DSH 只负责展示与调用，新增规则写入核心，并补上[回归测试](test/scaleup.test.mjs)。
 - 新增文件或依赖时先核对来源、授权、输入输出权限，更新[发布清单](scripts/check-distribution.mjs)。请勿提交真实配方、原始记录、访问令牌、受限文献、模型权重或第三方数据集。
 - 原创代码、文档及虚构样例采用 [Apache-2.0](LICENSE)。外部项目与数据见[第三方来源说明](THIRD_PARTY.md)。

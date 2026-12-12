@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto'
 import { closeSync, constants, fstatSync, lstatSync, openSync, readSync } from 'node:fs'
 import { isAbsolute } from 'node:path'
-import { createHarness, scenarios } from '../index.mjs'
+import { createHarness, scaleupDemo, scaleupScenarios, scenarios } from '../index.mjs'
 
 export { createHarness }
 export const name = 'tsi-chem-harness'
@@ -76,17 +76,17 @@ function registerSummary(ctx, path) {
   })
 }
 
-// DSH supports raw ToolDefinition objects. Validate here as the registry does
-// not validate raw arguments, and keep the model-facing interface closed.
-export function apply(ctx) {
-  const harness = createHarness()
+const reviewStatus = { type: 'string', enum: ['REVIEWABLE', 'NEEDS_REVIEW', 'CONFLICT'] }
+
+// The registry does not validate raw ToolDefinition arguments. Each demo
+// accepts only its own built-in scenario names, including programmatic calls.
+function registerDemo(ctx, name, description, choices, run, extra = {}) {
   ctx.tools.register({
-    name: 'tsi_chem_review_demo',
-    description: 'Review one built-in synthetic chemistry dossier. Read-only demo, never an operational approval. No user data or paths accepted.',
+    name, description,
     parameters: {
       type: 'object',
       properties: {
-        scenario: { type: 'string', enum: [...scenarios] },
+        scenario: { type: 'string', enum: [...choices] },
       },
       required: ['scenario'],
       additionalProperties: false,
@@ -95,12 +95,13 @@ export function apply(ctx) {
       schema: {
         type: 'object',
         properties: {
-          scenario: { type: 'string', enum: [...scenarios] },
-          status: { type: 'string', enum: ['REVIEWABLE', 'NEEDS_REVIEW', 'CONFLICT'] },
+          scenario: { type: 'string', enum: [...choices] },
+          status: reviewStatus,
           authorized: { type: 'boolean', const: false },
           synthetic: { type: 'boolean', const: true },
+          ...extra,
         },
-        required: ['scenario', 'status', 'authorized', 'synthetic'],
+        required: ['scenario', 'status', 'authorized', 'synthetic', ...Object.keys(extra)],
         additionalProperties: true,
       },
       render(_args, value) {
@@ -109,13 +110,33 @@ export function apply(ctx) {
     },
     async execute(args, exec) {
       exec.signal.throwIfAborted()
-      if (!args || typeof args !== 'object' || Array.isArray(args) ||
-          !Object.hasOwn(args, 'scenario') || Object.keys(args).length !== 1 ||
-          !scenarios.includes(args.scenario)) {
+      const scenario = args && typeof args === 'object' && !Array.isArray(args) &&
+        Reflect.ownKeys(args).length === 1 && Object.getOwnPropertyDescriptor(args, 'scenario')?.value
+      if (!choices.includes(scenario)) {
         throw new TypeError('Expected only a built-in demo scenario.')
       }
-      return harness.demo(args.scenario)
+      return run(scenario)
     },
   })
+}
+
+export function apply(ctx) {
+  registerDemo(ctx, 'tsi_chem_review_demo',
+    'Review one built-in synthetic chemistry dossier. Read-only demo, never an operational approval. No user data or paths accepted.',
+    scenarios, createHarness().demo)
+  registerDemo(ctx, 'tsi_chem_review_scaleup',
+    'Review a synthetic multi-step lab-to-pilot handoff, equipment fit and compliance evidence. Read-only gap report, never an approval.',
+    scaleupScenarios, scaleupDemo, {
+      contract: { type: 'string', const: 'tsi.scaleup/1' },
+      policy: { type: 'string', const: 'synthetic-pilot/1' },
+      domains: {
+        type: 'object',
+        properties: { handoff: reviewStatus, equipment: reviewStatus, compliance: reviewStatus },
+        required: ['handoff', 'equipment', 'compliance'],
+        additionalProperties: false,
+      },
+      findings: { type: 'array', items: { type: 'object' } },
+      gaps: { type: 'array', items: { type: 'object' } },
+    })
   registerSummary(ctx, process.env.TSI_ORD_SUMMARY)
 }

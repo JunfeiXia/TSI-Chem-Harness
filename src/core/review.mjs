@@ -17,12 +17,12 @@ export const checks = Object.freeze([
   Object.freeze({ id, stage, owner, fields: Object.freeze(fields.split(' ')) })))
 const dimensions = new Set(checks.flatMap(s => s.fields))
 
-function day(s) {
+export function day(s) {
   if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false
   const d = new Date(s + 'T00:00:00Z')
   return Number.isFinite(+d) && d.toISOString().startsWith(s)
 }
-const token = value => typeof value === 'string' && value.trim() === value &&
+export const token = value => typeof value === 'string' && value.trim() === value &&
   !['', '?', 'unknown', 'n/a', 'null', 'undefined'].includes(value.toLowerCase())
 
 function assess(bundle, spec) {
@@ -70,7 +70,7 @@ function assess(bundle, spec) {
   return finding('PASS', 'record_covers_scope', refs)
 }
 
-function summarize(items) {
+export function summarize(items) {
   if (items.some(x => x.status === 'BLOCK')) return 'CONFLICT'
   if (!items.length || items.some(x => x.status !== 'PASS')) return 'NEEDS_REVIEW'
   return 'REVIEWABLE'

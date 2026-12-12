@@ -10,10 +10,14 @@ process.chdir(cwd)
 const dist = [
   'LICENSE', 'README.md', 'THIRD_PARTY.md', 'docs/architecture.md', 'docs/ord.md', 'package.json',
   'src/cli.mjs', 'src/core/handoff.mjs', 'src/core/review.mjs', 'src/dsh/cordis.patch.yml',
+  'docs/scaleup.md', 'src/scaleup.mjs', 'src/scaleup-cli.mjs',
+  'src/core/transfer.mjs', 'src/core/equipment.mjs', 'src/core/compliance.mjs',
+  'src/providers/scaleup.mjs', 'src/providers/equipment.mjs', 'src/providers/compliance.mjs',
   'src/dsh/index.mjs', 'src/index.mjs', 'src/providers/synthetic.mjs'
 ]
 const repo = [...dist, '.gitattributes', '.gitignore', '.github/workflows/ci.yml',
   'package-lock.json', 'scripts/check-distribution.mjs', 'test/core.test.mjs', 'test/dsh.test.mjs',
+  'test/scaleup.test.mjs', 'test/equipment.test.mjs', 'test/compliance.test.mjs',
   'tools/ord/audit.py', 'tools/ord/records.py', 'tools/ord/requirements.txt', 'tools/ord/test_audit.py']
 
 const exec = (command, args) => execFileSync(command, args, { cwd, encoding: 'utf8' })

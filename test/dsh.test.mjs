@@ -5,8 +5,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { apply, createHarness, inject, name } from '../src/dsh/index.mjs'
+import { scaleupDemo } from '../src/index.mjs'
 
 const scenarios = ['baseline', 'transfer', 'conflict', 'unknown']
+const scaleupCases = ['baseline', 'handoff-gap', 'equipment-gap', 'compliance-gap', 'transfer', 'combined']
+const demoNames = ['tsi_chem_review_demo', 'tsi_chem_review_scaleup']
 const active = { signal: new AbortController().signal }
 
 function mount(summaryPath) {
@@ -23,23 +26,24 @@ function mount(summaryPath) {
   }
 }
 
-function registeredTool() {
+function registeredTool(index = 0) {
   const tools = mount()
-  assert.equal(tools.length, 1)
-  return tools[0]
+  assert.deepEqual(tools.map(tool => tool.name), demoNames)
+  return tools[index]
 }
 
-test('the package patch mounts the exported Cordis plugin and exposes just the demo', () => {
+test('the package patch mounts the exported Cordis plugin and both built-in review tools', () => {
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
   const patch = readFileSync(new URL('../' + pkg.dsh.bundle.patch, import.meta.url), 'utf8')
   assert.equal(pkg.name, name)
   assert.ok(patch.split(/\r?\n/).some(line => line.trim() === 'name: ' + name))
   assert.deepEqual(inject, ['tools'])
-  const tool = registeredTool()
-  assert.equal(tool.name, 'tsi_chem_review_demo')
-  assert.equal(tool.parameters.additionalProperties, false)
-  assert.deepEqual(tool.parameters.properties.scenario.enum, scenarios)
-  assert.deepEqual(tool.parameters.required, ['scenario'])
+  for (const [index, choices] of [scenarios, scaleupCases].entries()) {
+    const tool = registeredTool(index)
+    assert.equal(tool.parameters.additionalProperties, false)
+    assert.deepEqual(tool.parameters.properties.scenario.enum, choices)
+    assert.deepEqual(tool.parameters.required, ['scenario'])
+  }
 })
 
 test('native rendering and programmatic values preserve the same synthetic report', async () => {
@@ -56,19 +60,50 @@ test('native rendering and programmatic values preserve the same synthetic repor
   }
 })
 
+test('scale-up reports retain all three assessments and never grant approval', async () => {
+  const tool = registeredTool(1)
+  const schema = tool.output.schema
+  assert.equal(schema.properties.contract.const, 'tsi.scaleup/1')
+  assert.equal(schema.properties.policy.const, 'synthetic-pilot/1')
+  assert.equal(schema.properties.authorized.const, false)
+  assert.equal(schema.properties.synthetic.const, true)
+  assert.deepEqual(schema.properties.domains.required, ['handoff', 'equipment', 'compliance'])
+  for (const scenario of scaleupCases) {
+    const args = Object.freeze({ scenario })
+    const value = await tool.execute(args, active)
+    assert.deepEqual(value, scaleupDemo(scenario))
+    assert.equal(value.contract, 'tsi.scaleup/1')
+    assert.equal(value.policy, 'synthetic-pilot/1')
+    assert.equal(value.synthetic, true)
+    assert.equal(value.authorized, false)
+    assert.ok(schema.required.every(key => Object.hasOwn(value, key)))
+    for (const domain of schema.properties.domains.required) {
+      assert.ok(schema.properties.status.enum.includes(value.domains[domain]))
+    }
+    assert.ok(Array.isArray(value.findings) && value.findings.length > 0)
+    assert.ok(Array.isArray(value.gaps))
+    assert.deepEqual(JSON.parse(tool.output.render(args, value)[0].text), value)
+  }
+})
+
 test('raw invocations reject non-demo arguments without echoing their contents', async () => {
-  const tool = registeredTool()
-  for (const args of [null, [], {}, 'baseline', { scenario: null }, { scenario: '../secret' },
-    { scenario: 'baseline', path: 'secret' }, Object.create({ scenario: 'baseline' })]) {
-    await assert.rejects(tool.execute(args, active), {
-      name: 'TypeError', message: 'Expected only a built-in demo scenario.',
-    })
+  for (const [tool, otherCase] of [[registeredTool(), 'combined'], [registeredTool(1), 'conflict']]) {
+    for (const args of [null, [], {}, 'baseline', { scenario: null }, { scenario: '../secret' },
+      { scenario: 'baseline', path: 'secret' }, { scenario: 'baseline', authorized: true },
+      { get scenario() { throw new Error('secret') } },
+      { scenario: otherCase }, Object.create({ scenario: 'baseline' })]) {
+      await assert.rejects(tool.execute(args, active), {
+        name: 'TypeError', message: 'Expected only a built-in demo scenario.',
+      })
+    }
   }
 })
 
 test('cancelled calls do not dispatch', async () => {
-  await assert.rejects(registeredTool().execute({ scenario: 'baseline' },
-    { signal: AbortSignal.abort() }), { name: 'AbortError' })
+  for (const tool of mount()) {
+    await assert.rejects(tool.execute({ scenario: 'baseline' },
+      { signal: AbortSignal.abort() }), { name: 'AbortError' })
+  }
 })
 
 test('untrusted, missing or oversized summaries disable only ORD and keep host paths private', t => {
@@ -84,7 +119,7 @@ test('untrusted, missing or oversized summaries disable only ORD and keep host p
   }
   t.after(() => rmdirSync(dir))
   for (const path of invalid) {
-    assert.deepEqual(mount(path).map(tool => tool.name), ['tsi_chem_review_demo'])
+    assert.deepEqual(mount(path).map(tool => tool.name), demoNames)
   }
   assert.equal(warn.mock.callCount(), invalid.length)
   for (const call of warn.mock.calls) {
@@ -102,8 +137,9 @@ test('verified external ORD summary is loaded once and exposed without tool argu
     writeFileSync(copy, readFileSync(summaryPath))
     const tools = mount(copy)
     unlinkSync(copy)
-    assert.deepEqual(tools.map(tool => tool.name), ['tsi_chem_review_demo', 'tsi_chem_review_ord'])
-    const tool = tools[1]
+    assert.deepEqual(tools.map(tool => tool.name), [...demoNames, 'tsi_chem_review_ord'])
+    assert.deepEqual(await tools[1].execute({ scenario: 'transfer' }, active), scaleupDemo('transfer'))
+    const tool = tools[2]
     const value = await tool.execute({}, active)
     assert.deepEqual(value, expected)
     assert.equal(value.synthetic, false)

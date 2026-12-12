@@ -1,6 +1,6 @@
 {
   "name": "tsi-chem-harness",
-  "version": "0.1.0-alpha.2",
+  "version": "0.1.0-alpha.3",
   "description": "Read-only DeepSeek Harness plugin for evidence and process handoff review",
   "license": "Apache-2.0",
   "type": "module",
@@ -15,6 +15,7 @@
   "dsh": { "bundle": { "patch": "./src/dsh/cordis.patch.yml" } },
   "scripts": {
     "demo": "node src/cli.mjs",
+    "scaleup": "node src/scaleup-cli.mjs",
     "test": "node --test",
     "check": "node --test && node scripts/check-distribution.mjs"
   }
