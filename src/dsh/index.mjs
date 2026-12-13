@@ -6,6 +6,7 @@ import {
   compareRoutes, createHarness, lineageDemo, lineageScenarios, routeModes, routeSites,
   engineeringChanges, loadPrecedents, planSupplies, reviewEngineering, reviewPlan,
   scaleupDemo, scaleupScenarios, scenarios, targetIds,
+  verificationIds, verificationDemo,
 } from '../index.mjs'
 
 export { createHarness }
@@ -146,7 +147,7 @@ function enumProperties(choices) {
     [key, { type: 'string', enum: [...values] }]))
 }
 
-function parseRouteArgs(args, choices = routeChoices) {
+function parseRouteArgs(args, choices = routeChoices, required = 'targetId') {
   if (!args || typeof args !== 'object' || Array.isArray(args) ||
       ![Object.prototype, null].includes(Object.getPrototypeOf(args))) return
   const inputs = {}
@@ -155,7 +156,7 @@ function parseRouteArgs(args, choices = routeChoices) {
     if (!Object.hasOwn(choices, key) || !choices[key].includes(value)) return
     inputs[key] = value
   }
-  if (Object.hasOwn(inputs, 'targetId')) return inputs
+  if (Object.hasOwn(inputs, required)) return inputs
 }
 
 // Keep the full report in the core. Give the model only an evidence index
@@ -322,6 +323,35 @@ function registerEngineering(ctx) {
   })
 }
 
+// Only a fixed, synthetic case identifier can cross the model boundary.
+// Local evaluation cohorts, predictions and human votes stay out of DSH.
+function registerDossier(ctx) {
+  const choices = { caseId: verificationIds }
+  const properties = enumProperties(choices)
+  const fields = {
+    contract: { type: 'string', const: 'tsi.verification/1' }, ...properties,
+    synthetic: { type: 'boolean', const: true }, authorized: { type: 'boolean', const: false },
+    status: reviewStatus, digest: { type: 'string' },
+    gaps: { type: 'array', items: { type: 'object' } },
+  }
+  ctx.tools.register({
+    name: 'tsi_chem_verify_dossier',
+    description: 'Check one fixed fictional V01–V16 dossier for batch balance, impurity transfer, equipment, supply and compliance gaps. No authorization.',
+    parameters: { type: 'object', properties, required: ['caseId'], additionalProperties: false },
+    output: {
+      schema: { type: 'object', properties: fields, required: Object.keys(fields), additionalProperties: false },
+      render(_args, value) { return [{ type: 'text', text: JSON.stringify(value) }] },
+    },
+    async execute(args, exec) {
+      exec.signal.throwIfAborted()
+      const selected = parseRouteArgs(args, choices, 'caseId')
+      if (!selected) throw new TypeError('Expected a built-in caseId')
+      const { contract, caseId, synthetic, authorized, status, digest, gaps } = verificationDemo(selected.caseId)
+      return { contract, caseId, synthetic, authorized, status, digest, gaps }
+    },
+  })
+}
+
 export function apply(ctx) {
   registerDemo(ctx, 'tsi_chem_review_demo',
     'Review one built-in synthetic chemistry dossier. Read-only demo, never an operational approval. No user data or paths accepted.',
@@ -337,5 +367,6 @@ export function apply(ctx) {
   registerRoutes(ctx)
   registerPlans(ctx)
   registerEngineering(ctx)
+  registerDossier(ctx)
   registerSummary(ctx, process.env.TSI_ORD_SUMMARY)
 }

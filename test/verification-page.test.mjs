@@ -1,0 +1,57 @@
+// SPDX-License-Identifier: Apache-2.0
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { createContext, runInContext } from 'node:vm'
+import { verificationDemo, verificationIds } from '../src/index.mjs'
+import { buildPage } from '../src/workbench/page.mjs'
+
+// Exercise the actual inline script with minimal DOM sinks. Browser layout
+// and downloads are checked separately from these offline contract tests.
+function page(html, hash) {
+  const data = html.match(/id="data">([\s\S]*?)<\/script>/)[1]
+  const nodes = { header: {}, main: {}, footer: {}, data: { textContent: data },
+    drawer: { classList: { toggle() {} }, showModal() { this.open = true }, close() { this.open = false } } }
+  const context = createContext({ location: { hash }, window: { addEventListener() {} },
+    document: { addEventListener() {}, getElementById: id => nodes[id],
+      querySelector: selector => selector.startsWith('meta') ? { content: '' } : null } })
+  runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1], context)
+  return { ...nodes, views: JSON.parse(data).verification, act: context.act }
+}
+
+test('offline verification page preserves only the 16 fixed exercises and resolves every proof', async () => {
+  const { main, header, drawer, act, views } = page(buildPage(), '#verification/V10')
+  assert.match(header.innerHTML, /data-act="page\/verification" aria-current="true"/)
+  assert.match(main.innerHTML, /data-act="case\/V10" aria-pressed="true"/)
+  assert.match(main.innerHTML, /151 g/)
+  assert.match(main.innerHTML, /可用 150 g/)
+  assert.deepEqual(Object.keys(views), verificationIds)
+  for (const id of verificationIds) {
+    const r = verificationDemo(id)
+    assert.deepEqual(views[id], r)
+    await act('case/' + id)
+    assert.ok(main.innerHTML.includes('data-act="case/' + id + '" aria-pressed="true"'))
+    assert.equal(main.innerHTML.match(/data-act="case\//g).length, 16)
+    assert.doesNotMatch(main.innerHTML, /undefined|<input|<textarea|<form|盲评答案|评分/)
+    const ids = Array.from(main.innerHTML.matchAll(/data-act="proof\/([^"]+)"/g), m => m[1])
+    assert.deepEqual(ids.sort(), r.findings.map(f => f.id).sort())
+    const originals = new Map()
+    JSON.stringify(r.facts, (_k, v) => { if (v?.ref) originals.set(v.ref, v); return v })
+    for (const f of r.findings) {
+      await act('proof/' + f.id)
+      assert.ok(drawer.innerHTML.includes(f.id + ' · ' + f.reason))
+      const rows = Array.from(drawer.innerHTML.matchAll(/<pre>(.*?)<\/pre>/gs), m =>
+        JSON.parse(m[1].replaceAll('&quot;', '"')))
+      assert.deepEqual(rows, f.refs.map(ref => originals.get(ref)))
+    }
+  }
+})
+
+test('untrusted verification bookmarks and unavailable proof IDs cannot select arbitrary data', async () => {
+  const { main, drawer, act } = page(buildPage(), '#verification/constructor')
+  assert.match(main.innerHTML, /data-act="case\/V02" aria-pressed="true"/)
+  const initial = main.innerHTML
+  await act('case/__proto__')
+  assert.equal(main.innerHTML, initial)
+  await act('proof/missing')
+  assert.equal(drawer.open, undefined)
+})

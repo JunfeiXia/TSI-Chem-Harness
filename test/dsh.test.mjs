@@ -12,7 +12,7 @@ const scaleupCases = ['baseline', 'handoff-gap', 'equipment-gap', 'compliance-ga
 const lineageCases = ['baseline', 'overdraw', 'merge-mismatch', 'recycle-gap', 'rework-loop',
   'resource-clash', 'transfer', 'combined']
 const demoNames = ['tsi_chem_review_demo', 'tsi_chem_review_scaleup', 'tsi_chem_review_lineage',
-  'tsi_chem_compare_routes', 'tsi_chem_plan_routes', 'tsi_chem_review_engineering']
+  'tsi_chem_compare_routes', 'tsi_chem_plan_routes', 'tsi_chem_review_engineering', 'tsi_chem_verify_dossier']
 const active = { signal: new AbortController().signal }
 
 function mount(summaryPath) {

@@ -14,6 +14,8 @@ export { planRoutes, planSupplies } from './core/planner.mjs'
 export { loadPrecedents } from './core/precedents.mjs'
 export { reviewPlan } from './planning.mjs'
 export { engineeringChanges, reviewEngineering } from './engineering.mjs'
+export { verificationIds, verificationDemo } from './verification.mjs'
+export { verifyFacts } from './core/verification.mjs'
 
 // Adapters are trusted code supplied at composition time, never loaded from tool arguments.
 export function createHarness({ provider = synthetic } = {}) {

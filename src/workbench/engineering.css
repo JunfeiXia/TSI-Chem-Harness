@@ -37,13 +37,18 @@
 .raw-evidence pre { white-space:pre-wrap; overflow-wrap:anywhere; padding:10px; background:#f6f8f9 }
 .kv span { min-width:0; overflow-wrap:anywhere }
 .kv small { flex-shrink:0 }
-@media(max-width:1310px) {
+@media(max-width:1470px) {
   nav { gap:1.25vw }
   .bar { gap:12px }
+}
+@media(max-width:1340px) {
   .local { display:none }
 }
-@media(max-width:1080px) {
+@media(max-width:1220px) {
   nav svg { display:none }
+  nav { gap:1vw }
+}
+@media(max-width:1080px) {
   .step-flow { gap:7px; padding:18px }
   .engineering-grid { grid-template-columns:minmax(0,1fr) 320px }
   .progress-list { padding:15px }

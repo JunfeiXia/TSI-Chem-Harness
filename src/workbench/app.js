@@ -2,10 +2,11 @@
 'use strict'
 
 const byId = id => document.getElementById(id)
-const { version, catalog, reports, plans, diagrams, engineering } = JSON.parse(byId('data').textContent)
+const { version, catalog, reports, plans, diagrams, engineering, verification } = JSON.parse(byId('data').textContent)
 const token = document.querySelector('meta[name=tsi-token]').content
 const { targets } = catalog
-const nav = { routes: '路线比较', plan: '多步规划', engineering: '联动评审', lineage: '批次谱系', schedule: '设备排程', compliance: '合规评审', library: '证据库' }
+const nav = { routes: '路线比较', plan: '多步规划', engineering: '联动评审', verification: '档案核查',
+  lineage: '批次谱系', schedule: '设备排程', compliance: '合规评审', library: '证据库' }
 const domains = { handoff: '工艺交接', equipment: '设备适配', compliance: '合规评审', lineage: '批次谱系', schedule: '设备排程' }
 const labels = { REVIEWABLE: '可提审', NEEDS_REVIEW: '待复核', CONFLICT: '有冲突', PASS: '已覆盖', BLOCK: '有冲突', UNKNOWN: '待复核', CONDITIONAL: '部分覆盖' }
 const reasons = { explicit_rejection: '存在明确否决记录', scope_changed: '原证据不覆盖新范围',
@@ -17,6 +18,7 @@ const kinds = { structure: '结构', experiment: '小试', process: '工艺', qu
 const names = { BA: 'Benzyl acetate', EB: 'Ethyl benzoate', MS: 'Methyl salicylate', PA: '2-Phenylethyl acetate' }
 const operations = { split: '分流', merge: '合批', rework: '返工', recover: '回收' }
 const icons = {
+  verification: 'M14 3H5v18h8M14 3v5h5l-5-5M8 8h2M8 12h3m7 6 3 3M19 15a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
   engineering: 'M9 4H3v6h6zM3 14h6v6H3zM15 9h6v6h-6zM9 7h3v10H9m3-5h3M5 17h2M5 7h2',
   plan: 'M3 3h6v6H3zM3 15h6v6H3zM15 9h6v6h-6zM9 6h3v12H9m3-6h3',
   routes: 'M3 12h7c4 0 3-7 7-7h4m-4-3 4 3-4 3M9 12c5 0 3 7 8 7h4m-4-3 4 3-4 3',
@@ -52,7 +54,7 @@ const links = [
   { title: 'Chemical Name to Structure: OPSIN, an Open Source Solution', source: 'Lowe 等 · JCIM · 2011', ref: '10.1021/ci100384d', summary: '英文化学名称解析的方法来源。名称与结构需要交叉核对。' }
 ].map(row => ({ ...row, kind: 'reference' }))
 
-const state = { page: 'routes', id: 'BA', site: 'original', mode: 'balanced', route: 'A', lot: 'F', task: 'E2', kind: 'all', filter: '', supply: 'expand', change: 'baseline', step: null }
+const state = { page: 'routes', id: 'BA', site: 'original', mode: 'balanced', route: 'A', lot: 'F', task: 'E2', kind: 'all', filter: '', supply: 'expand', change: 'baseline', step: null, caseId: 'V02' }
 const dialog = byId('drawer')
 let target, route, report, exercise, scheme, lookup, timer
 function load() {
@@ -83,7 +85,7 @@ function render() {
     <nav>${Object.entries(nav).map(([k, v]) => `<button data-act="page/${k}" aria-current="${state.page === k}">${icon(k)}${v}</button>`).join('')}</nav>
     <div class="row"><small class="local"><i></i>${token ? '本机服务' : '离线版'}</small><button class="dark" data-act="export">${icon('export')}导出报告</button></div></div>`
   const extra = state.page === 'routes' ? '' : `<select aria-label="当前路线" id="routeSelect">${report.routes.map(r => `<option value="${r.id}" ${r === route ? 'selected' : ''}>路线 ${r.id} · ${r.name}</option>`).join('')}</select>`
-  byId('main').innerHTML = `<div class="wrap">
+  byId('main').innerHTML = state.page === 'verification' ? `<div class="wrap">${verificationPanel()}</div>` : `<div class="wrap">
     <div class="scope"><div class="compound"><button data-act="search" class="name">${target.name} ${icon('down', 20)}</button>
       <span class="meta">${formula(target.formula)} &nbsp; · &nbsp; ${target.mw.toFixed(2)} g/mol</span>
       <button class="search" data-act="search">${icon('search', 15)}结构检索</button></div>
@@ -331,12 +333,17 @@ async function match(event) {
 function download() {
   const isEngineering = state.page === 'engineering'
   const isPlan = state.page === 'plan'
-  const blob = new Blob([JSON.stringify(isEngineering ? currentEngineering() : isPlan ? currentPlan() : report, null, 2)], { type: 'application/json' })
+  const isVerification = state.page === 'verification'
+  const selected = isVerification ? verification[state.caseId] : isEngineering ? currentEngineering() : isPlan ? currentPlan() : report
+  const blob = new Blob([JSON.stringify(selected, null, 2)], { type: 'application/json' })
   const link = document.createElement('a')
   link.href = URL.createObjectURL(blob)
-  link.download = ['TSI', state.id, ...(isEngineering ? ['engineering', state.supply, state.change, state.site] : isPlan ? ['plan', state.supply] : [state.site, state.mode])].join('-') + '.json'
+  const parameters = isEngineering ? ['engineering', state.supply, state.change, state.site] :
+    isPlan ? ['plan', state.supply] : [state.site, state.mode]
+  link.download = ['TSI', ...(isVerification ? ['verification', state.caseId] : [state.id, ...parameters])].join('-') + '.json'
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 5000)
+  if (isVerification) return toast('已导出虚构档案与核查结果 · JSON')
   toast(isEngineering ? '已导出三条路线的联动评审与虚构原件 · JSON' : isPlan ? '已导出多步结构假设与证据索引 · JSON' : '已导出三条候选路线的评审记录 · JSON')
 }
 function openDomain(key) {
@@ -363,6 +370,8 @@ async function act(action) {
     case 'step': state.step = value; break
     case 'change': state.change = value; break
     case 'audit': return engineeringAudit(value)
+    case 'case': if (Object.hasOwn(verification, value)) state.caseId = value; break
+    case 'proof': return showVerificationProof(value)
     case 'evidence': return engineeringEvidence(value)
     case 'impact': return engineeringImpact()
     case 'supply': state.supply = value; state.step = null; break
@@ -433,6 +442,11 @@ document.addEventListener('submit', event => {
 // stay out of addresses, referrers and exported reports.
 function openBookmark() {
   const [page, id, key, supply, change, site] = location.hash.slice(1).split('/')
+  if (page === 'verification') {
+    state.page = page
+    state.caseId = Object.hasOwn(verification, id) ? id : 'V02'
+    return
+  }
   if (!['plan', 'engineering'].includes(page)) return
   state.page = page
   if (page === 'engineering') {

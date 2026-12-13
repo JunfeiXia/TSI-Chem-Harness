@@ -1,6 +1,8 @@
 # TSI Chem Harness
 
-面向有机合成与精细化工研发的 DeepSeek Harness 只读插件。`0.1.0-alpha.7` 默认提供六种工具，配置 ORD 摘要后共七种。
+面向有机合成与精细化工研发的 DeepSeek Harness 只读插件。`0.1.0-alpha.8` 默认提供七种工具，配置 ORD 摘要后共八种。
+
+- **[工程档案核查与独立评审](docs/verification.md)** 核对多步物料收支、杂质交接、设备能力和范围证据。工作台与 DSH 只访问 16 份虚构档案。源码附有离线双人复核、分歧仲裁和[对话验证](docs/dialogue.md)工具。
 
 - **[多步路线联动评审](docs/engineering.md)** 从实际选中的结构假设逐步检查虚构的来料、交接、设备及合规档案。对比自制与外购、换供应商、改规格、补证和换线，追踪一个缺口如何影响下游工序。
 
@@ -27,6 +29,8 @@
 
 回到「路线比较」，试选乙酸苄酯的路线 C，展开合规冲突和原始记录。改用「周期」偏好，再选择「模拟换线」，对照排名变化和证据失效范围。四个内置案例均可离线使用。自由输入的结构检索需要[另行配置本机引擎](docs/workbench.md)。工作台独立运行，不依赖模型或宿主。
 
+在[档案核查 V10](http://127.0.0.1:4196/#verification/V10)对照工序收支与跨步批次分配。模型工具 `tsi_chem_verify_dossier` 只接收固定 `caseId`。如需准备独立评测，请先阅读[本机操作与脱敏范围](docs/verification.md)。
+
 ## 离线运行
 
 使用 Node.js 24.9 或更新版本和 npm。此包没有第三方运行时依赖，以下命令在本仓库根目录运行。
@@ -36,12 +40,14 @@ npm ci --offline --ignore-scripts --no-audit --no-fund
 npm run check
 npm run lineage -- overdraw
 npm run evaluate
+npm run verify -- demo ../review-demo
+npm run dialogue
 npm run scaleup -- combined
 npm run scaleup -- transfer --json
 npm run demo -- transfer
 ```
 
-`npm run lineage -- overdraw` 展示单步账目平衡、全流程重复分配的情景。`npm run evaluate` 在源码仓库中运行 [40 个公开虚构回放](docs/lineage.md)，没有真人评分。
+`npm run lineage -- overdraw` 展示单步账目平衡、全流程重复分配的情景。`npm run evaluate` 在源码仓库中运行 [40 个公开虚构回放](docs/lineage.md)。`verify` 示例在全新目录生成独立阅卷页与脚本答卷，`dialogue` 默认离线回放。两项均未使用真人标签。
 
 `npm run scaleup -- combined` 展示分析方法冲突、资源并发超额和明确否决同时存在时的十项缺口。查看完整[六个情景与判定规则](docs/scaleup.md)。以下是保留的 `npm run demo` 单项演示。
 
@@ -67,7 +73,7 @@ dsh --profile tsi-sandbox --dump-config
 
 路线比较使用 `tsi_chem_compare_routes` 和 `{"targetId":"BA","mode":"cycle","site":"original"}`。宿主返回缺口与证据索引。工作台可导出完整报告。
 
-在测试配置中调用 `tsi_chem_review_lineage`，参数形如 `{"scenario":"combined"}`。也可调用 `tsi_chem_review_scaleup` 和 `tsi_chem_review_demo`。工具返回逐项原因、证据引用、责任角色、阶段结果与输入摘要。命令行查看配置可以确认装载清单，实际调用还依赖宿主服务。尚未验证聊天模型选用工具或 DSH 自带的 Web、TUI 全流程。
+在测试配置中调用 `tsi_chem_review_lineage`，参数形如 `{"scenario":"combined"}`。也可调用 `tsi_chem_review_scaleup` 和 `tsi_chem_review_demo`。工具返回逐项原因、证据引用、责任角色、阶段结果与输入摘要。命令行查看配置可以确认装载清单，实际调用还依赖宿主服务。已用隔离的 DSH 模型服务和 `deepseek-flash` 实测五道[固定对话题](docs/dialogue.md)，核对了选工具、参数和结构化结论。尚未验证开放式问答或 DSH 自带的 Web、TUI 全流程。
 
 ## 开发与许可
 

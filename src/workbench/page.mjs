@@ -5,6 +5,7 @@ import catalog from '../providers/molecules.json' with { type: 'json' }
 import { routeFixture } from '../providers/route-evidence.mjs'
 import { planRoutes, planSupplies } from '../core/planner.mjs'
 import { engineeringChanges, reviewEngineering } from '../engineering.mjs'
+import { verificationIds, verificationDemo } from '../verification.mjs'
 import { reviewPlan } from '../planning.mjs'
 import { loadPrecedents } from '../core/precedents.mjs'
 import pkg from '../../package.json' with { type: 'json' }
@@ -80,12 +81,14 @@ export function buildPage(token = '', index = loadPrecedents()) {
   const diagrams = Object.fromEntries(catalog.targets.flatMap(t =>
     planRoutes(t.id).molecules.map(m => [m.id, m.svg])))
   engineering ??= engineeringSnapshots()
-  const data = JSON.stringify({ version: pkg.version, catalog, reports, plans, diagrams, engineering }).replaceAll('<', '\\u003c')
+  const verification = Object.fromEntries(verificationIds.map(id => [id, verificationDemo(id)]))
+  const data = JSON.stringify({ version: pkg.version, catalog, reports, plans, diagrams, engineering, verification }).replaceAll('<', '\\u003c')
   const page = `<title>TSI Chem · 化学研发工作台</title>
 <link rel="icon" href="data:,">
 <style>${text('ui.css')}
 ${text('plan.css')}
-${text('engineering.css')}</style></head>
+${text('engineering.css')}
+${text('verification.css')}</style></head>
 <body>
 <header id="header"></header>
 <main id="main"></main>
@@ -96,6 +99,7 @@ ${text('engineering.css')}</style></head>
 <script>${text('app.js')}
 ${text('plan-ui.js')}
 ${text('engineering-ui.js')}
+${text('verification-ui.js')}
 openBookmark()
 render()</script>
 </body></html>`

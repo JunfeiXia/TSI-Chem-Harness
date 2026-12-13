@@ -1,0 +1,67 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+.verify-title { display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; padding:24px 0 18px; color:var(--muted); font-size:13px }
+.verify-title h1 { margin:0; font-size:24px; color:var(--ink) }
+.verify-cases { display:grid; gap:8px; margin-bottom:20px }
+.verify-cases [role=group] { display:grid; grid-template-columns:auto repeat(8,minmax(0,1fr)); align-items:center; gap:8px }
+.verify-cases b { color:var(--muted); margin-right:6px; font-size:13px }
+.verify-cases button { border:1px solid var(--line); border-radius:9px; padding:10px 3px; gap:7px; font-size:13px; background:white }
+.verify-cases small { font-size:12px }
+.verify-cases button:hover { border-color:#68b6a7 }
+.verify-cases [aria-pressed=true] { border-color:#259786; box-shadow:0 0 0 1px #259786 inset; color:var(--good); background:#eefbf7; font-weight:700 }
+.verify-cases [aria-pressed=true] small { color:inherit }
+.verify-grid { display:grid; grid-template-columns:minmax(0,2.1fr) minmax(350px,1fr); gap:18px; align-items:start }
+.verify-facts .source-strip { justify-content:space-between }
+.verify-facts table { min-width:620px; text-align:left }
+.verify-facts :is(td,th) { font-size:13px; text-align:left; padding:10px 8px }
+.verify-facts tbody th { color:var(--ink); font-weight:700; border-top:1px solid #edf1f2 }
+.verify-facts :is(td,th) small,.verify-scope span small { display:block; font-size:12px; margin:2px 0 0 }
+.verify-facts td.good { color:var(--ink) }
+.verify-facts td:is(.bad,.pending) { font-weight:700 }
+.verify-scope { padding:18px 24px; border-top:1px solid var(--line) }
+.verify-scope h2 { font-size:15px; margin-bottom:6px }
+.verify-scope > div { display:grid; grid-template-columns:100px 1fr auto; gap:10px; padding:10px 0; align-items:center; border-bottom:1px solid #edf1f2; font-size:13px }
+.verify-scope > small { display:block; font-size:12px; margin-top:10px }
+.verify-results p { font-size:12px; color:var(--muted); padding:14px 20px 10px }
+.verify-results details { margin:0 20px; border-bottom:1px solid var(--line) }
+.verify-results details:last-child { border:none; padding-bottom:10px }
+.verify-results summary { display:flex; align-items:center; gap:10px; padding:14px 0; color:var(--ink); font-size:14px; list-style:none }
+.verify-results summary::-webkit-details-marker { display:none }
+.verify-results summary small { margin-left:auto }
+.verify-results details[open] summary svg { transform:rotate(90deg) }
+.verify-check { width:100%; padding:10px 8px; border-radius:8px; font-size:12px; text-align:left; color:var(--ink); gap:6px }
+.verify-check:hover { background:#eef7f5 }
+.verify-check span:first-child { flex:1 }
+.verify-check small { display:block; font-size:12px; margin-top:3px }
+.verify-covered { padding-block:6px; color:var(--muted) }
+.verify-covered b { font-weight:500 }
+.verify-covered small,.verify-swipe { display:none }
+.verify-check svg { color:var(--muted) }
+.verify-evidence code { display:block; margin:10px 0 18px; color:var(--muted) }
+.verify-evidence summary { padding:8px 0; font-size:14px }
+@media(max-width:1110px) {
+  .verify-cases button { flex-direction:column; gap:2px; padding:6px 3px }
+  .verify-grid { grid-template-columns:minmax(0,1fr) 320px }
+}
+@media(max-width:1010px) {
+  .verify-grid { grid-template-columns:100% }
+}
+@media(max-width:800px) {
+  .verify-cases [role=group] { grid-template-columns:auto repeat(4,minmax(0,1fr)); gap:6px }
+  .verify-cases b { grid-row:1 / span 2; font-size:12px }
+  .verify-cases button { flex-direction:row; gap:5px; padding-block:8px }
+}
+@media(max-width:640px) {
+  .verify-swipe { display:inline }
+  .verify-title { gap:4px 8px; padding:16px 0 14px }
+  .verify-title h1 { font-size:20px }
+  .verify-title span { font-size:12px }
+  .verify-cases [role=group] { grid-template-columns:repeat(4,minmax(0,1fr)) }
+  .verify-cases b { grid-row:auto; grid-column:1 / -1 }
+  .verify-cases button { flex-direction:column; gap:1px; padding:4px 1px; font-size:12px }
+  .verify-cases small { font-size:11px }
+  .verify-scope { padding:12px 13px }
+  .verify-scope > div { grid-template-columns:54px 1fr auto; gap:7px; font-size:12px }
+  .verify-grid { gap:12px }
+  .verify-results details { margin:0 13px }
+  .verify-results p { padding:10px 13px }
+}
