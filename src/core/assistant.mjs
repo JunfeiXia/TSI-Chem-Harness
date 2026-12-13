@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
+import { isDeepStrictEqual, types } from 'node:util'
 import { caseReview } from '../batch.mjs'
+import { trialReview } from '../trial.mjs'
 import schema from '../providers/intake.json' with { type: 'json' }
 import { fingerprint } from './transfer.mjs'
 
@@ -37,7 +39,8 @@ const subject = id => subjects[id.startsWith('impurity.') ? 'impurity' : id.spli
 // Only a built-in public exercise can reach the assistant. Neither tables,
 // source values, opinions nor ballot metadata are part of the model packet.
 function prepare(caseId) {
-  const { before, after, change } = caseReview(caseId)
+  if (typeof caseId !== 'string' || !/^[KT][0-9]{3}$/.test(caseId)) throw new RangeError('Unknown public exercise')
+  const { before, after, change } = caseId[0] === 'T' ? trialReview(caseId) : caseReview(caseId)
   if (![before, after, change].every(x => x.synthetic === true && x.authorized === false) ||
       before.digest !== change.before.digest || after.digest !== change.after.digest) {
     throw new TypeError('Invalid public exercise')
@@ -146,7 +149,53 @@ export function assistChange(caseId) {
   return render(context, 'local', localPlan(context.packet))
 }
 
-const instruction = [
+const failures = new Set(['unavailable', 'invalid_response', 'invalid_json', 'invalid_scope',
+  'invalid_shape', 'gap_coverage', 'role_coverage', 'priority', 'wrong_task', 'uncited'])
+
+// Accept data only. Do not call getters or custom serializers while verifying
+// a brief imported by a coordinator. Ordinary frozen JSON objects are fine.
+function plainData(value, depth = 0) {
+  if (value === null || typeof value !== 'object') return value === null || ['string', 'number', 'boolean'].includes(typeof value)
+  if (depth > 4 || types.isProxy(value)) return false
+  const array = Array.isArray(value)
+  if (Object.getPrototypeOf(value) !== (array ? Array.prototype : Object.prototype)) return false
+  const keys = Reflect.ownKeys(value)
+  if (keys.length > 512 || (array && keys.length !== value.length + 1)) return false
+  return keys.every((key, index) => {
+    if (array && key === 'length') return true
+    if (array && key !== String(index)) return false
+    const prop = Object.getOwnPropertyDescriptor(value, key)
+    return typeof key === 'string' && prop.enumerable && 'value' in prop && plainData(prop.value, depth + 1)
+  })
+}
+
+// Rebuild from the immutable exercise, never from the submitted narrative or
+// its self-reported digest. A consistent report is not proof of model identity.
+export function validateAssist(brief) {
+  const invalid = () => { throw new TypeError('Invalid assist report') }
+  if (!plainData(brief) || !brief) invalid()
+  const { caseId, mode, source, failure } = brief
+  let context
+  try { context = prepare(caseId) } catch { invalid() }
+  const { packet } = context
+  let plan = localPlan(packet)
+  if (mode === 'local') {
+    if (source !== 'local' || failure !== '') invalid()
+  } else if (mode === 'live' || mode === 'hosted') {
+    if (source === 'model' && failure === '') {
+      if (![brief.gaps, brief.actions].every(rows => Array.isArray(rows) && rows.every(row => row != null))) invalid()
+      plan = { caseId, authorized: false,
+        gaps: brief.gaps.map(g => ({ id: g.id, ref: g.refs?.[0] })),
+        actions: brief.actions.map(a => ({ role: a.role, id: a.checks?.[0], ref: a.refs?.[0] })) }
+      if (reject(plan, packet)) invalid()
+    } else if (source !== 'fallback' || !(failures.has(failure) || (mode === 'live' && failure === 'no_api_key'))) invalid()
+  } else invalid()
+  const result = render(context, mode, plan, failure)
+  if (!isDeepStrictEqual(result, brief)) invalid()
+  return result
+}
+
+const legacyInstruction = [
   '你只为虚构变更案例选择复核顺序和证据。只回复 JSON，不要解释，不得批准、投票或执行操作。',
   '复制 caseId，authorized 必须为 false。gaps 内每个输入缺口 id 必须恰好一次，按 BLOCK、UNKNOWN、CONDITIONAL 排序。',
   '同等级时，优先影响更多工序的依据。为每项从 checks 中同 id 的 refs 里选最能解释原因的 ref，优先选择相关的变更原件。',
@@ -154,12 +203,59 @@ const instruction = [
   '只能使用以下字段。格式示例 {"caseId":"K000","authorized":false,"gaps":[{"id":"检查编号","ref":"原件编号"}],"actions":[{"role":"岗位","id":"检查编号","ref":"原件编号"}]}。无项目用空数组。'
 ].join('\n')
 
-async function request(caseId, mode, ask) {
+// Keep the evidence packet and basis digest stable. A concrete slot per gap
+// and per role avoids asking the model to copy long IDs from multiple lists.
+function compactInstruction({ caseId, gaps, roles, checks }) {
+  const slots = Object.fromEntries([...gaps.map((_, i) => ['g' + (i + 1), 1]),
+    ...roles.map(r => [r.role, [1, 1]])])
+  const refs = new Map(checks.map(c => [c.id, c.refs]))
+  const choices = (id, choice) => {
+    const rows = refs.get(id)
+    const values = rows.map((ref, i) => (choice ? `[${choice},${i + 1}]` : i + 1) + '=' + ref)
+    return `${id} 引用 1–${rows.length}  ${values.join(' ')}`
+  }
+  return [
+    '只为虚构案例选择复核项和证据。严格按末行 JSON 模板回答，只改 slots 中的数字。所有键都必须保留且仅出现一次。不得批准、投票、执行或解释。',
+    '每个槽从下列同名清单中选一个值。只复制等号左边的数字或整对数字。右边是原件编号，不能用编号末位作序号。',
+    '缺口 g 的值为引用序号。岗位的值为 [该岗位检查序号, 该检查引用序号]。各槽独立编号，不得跨行拼接。',
+    '结合 reason 和 changed 选最能直接解释原因的变更记录。优先选涉及多项缺口或影响较多工序的检查。每项都应独立判断。',
+    ...gaps.map((id, i) => `g${i + 1}  ${choices(id)}`),
+    ...roles.flatMap(r => [`${r.role} 检查 1–${r.choices.length}`,
+      ...r.choices.map((id, i) => '  ' + choices(id, i + 1))]),
+    '逐槽核实每个值可在该槽清单中找到，严格按此模板只回复一个 JSON 对象。',
+    JSON.stringify({ caseId, authorized: false, slots })
+  ].join('\n')
+}
+
+function expandSlots(answer, packet) {
+  const { caseId, authorized, slots } = answer
+  if (!shape(answer, ['caseId', 'authorized', 'slots']) || caseId !== packet.caseId || authorized !== false) return 'invalid_scope'
+  if (!slots || typeof slots !== 'object' || Array.isArray(slots)) return 'invalid_shape'
+  if (!packet.gaps.every((_, i) => Object.hasOwn(slots, 'g' + (i + 1)))) return 'gap_coverage'
+  if (!packet.roles.every(r => Object.hasOwn(slots, r.role))) return 'role_coverage'
+  if (Object.keys(slots).length !== packet.gaps.length + packet.roles.length) return 'invalid_shape'
+  const pick = (items, n) => Number.isSafeInteger(n) && n > 0 ? items[n - 1] : undefined
+  const refs = new Map(packet.checks.map(c => [c.id, c.refs]))
+  const gaps = packet.gaps.map((id, i) => ({ id, ref: pick(refs.get(id), slots['g' + (i + 1)]) }))
+  const actions = []
+  for (const { role, choices } of packet.roles) {
+    const pair = slots[role]
+    if (!Array.isArray(pair) || pair.length !== 2) return 'invalid_shape'
+    const id = pick(choices, pair[0])
+    if (!id) return 'wrong_task'
+    actions.push({ role, id, ref: pick(refs.get(id), pair[1]) })
+  }
+  return { caseId, authorized, gaps, actions }
+}
+
+async function request(caseId, mode, ask, protocol = 'compact') {
+  if (!['compact', 'legacy'].includes(protocol)) throw new TypeError('Unknown assist protocol')
   const context = prepare(caseId)
   const fallback = reason => render(context, mode, localPlan(context.packet), reason)
   if (!ask) return fallback('no_api_key')
   let response
   try {
+    const instruction = protocol === 'legacy' ? legacyInstruction : compactInstruction(context.packet)
     response = await ask([{ role: 'system', content: instruction },
       { role: 'user', content: JSON.stringify(context.packet) }])
   } catch {
@@ -169,20 +265,24 @@ async function request(caseId, mode, ask) {
       (response.tool_calls != null && (!Array.isArray(response.tool_calls) || response.tool_calls.length)) ||
       typeof response.content !== 'string' ||
       response.content.length > 16384) return fallback('invalid_response')
-  let plan
-  try { plan = JSON.parse(response.content) } catch { return fallback('invalid_json') }
+  let answer
+  try { answer = JSON.parse(response.content) } catch { return fallback('invalid_json') }
+  const compact = protocol === 'compact' && answer && Object.hasOwn(answer, 'slots')
+  const plan = compact ? expandSlots(answer, context.packet) : answer
+  if (compact && typeof plan === 'string') return fallback(plan)
   const reason = reject(plan, context.packet)
   if (reason) return fallback(reason)
   // JSON.parse otherwise silently discards earlier duplicate keys.
   const count = response.content.match(/"(?:\\.|[^"\\])*"\s*:/g)?.length
-  if (count !== 4 + 2 * plan.gaps.length + 3 * plan.actions.length) return fallback('invalid_shape')
+  const expected = compact ? 3 + plan.gaps.length + plan.actions.length : 4 + 2 * plan.gaps.length + 3 * plan.actions.length
+  if (count !== expected) return fallback('invalid_shape')
   return render(context, mode, plan)
 }
 
 // Trusted, in-process adapter. Neither an adapter nor a destination is a CLI argument.
-export async function runHostedAssist(caseId, ask) {
+export async function runHostedAssist(caseId, ask, protocol = 'compact') {
   if (typeof ask !== 'function') throw new TypeError('Expected a host completion adapter')
-  return request(caseId, 'hosted', ask)
+  return request(caseId, 'hosted', ask, protocol)
 }
 
 async function completeChat(messages) {

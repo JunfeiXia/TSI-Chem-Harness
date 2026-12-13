@@ -2,7 +2,7 @@
 import { assistChange, runLiveAssist } from './core/assistant.mjs'
 
 const args = process.argv.slice(2)
-if ((args.length !== 1 && !(args.length === 2 && args[1] === '--live')) || !/^K[0-9]{3}$/.test(args[0])) {
+if ((args.length !== 1 && !(args.length === 2 && args[1] === '--live')) || !/^[KT][0-9]{3}$/.test(args[0])) {
   console.error('Usage: node src/assist-cli.mjs K001 [--live]')
   process.exitCode = 2
 } else {

@@ -26,7 +26,10 @@ export { changePacket, readChange, submitChange } from './core/change-store.mjs'
 export { challengeIds, caseReview } from './batch.mjs'
 export { batchPredictions, evaluateBatch, scoreBatch } from './core/scorecard.mjs'
 export { buildDesk, projectDesk } from './core/desk.mjs'
-export { assistChange, runHostedAssist, runLiveAssist } from './core/assistant.mjs'
+export { trialReview, trialIds, trialPilot } from './trial.mjs'
+export { openTrial, submitTrial, trialReport } from './core/trial-store.mjs'
+export { controlTrial } from './core/trial-score.mjs'
+export { assistChange, runHostedAssist, runLiveAssist, validateAssist } from './core/assistant.mjs'
 
 // Adapters are trusted code supplied at composition time, never loaded from tool arguments.
 export function createHarness({ provider = synthetic } = {}) {

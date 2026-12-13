@@ -1,0 +1,69 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+.trial-panel { padding:26px 0 12px; line-height:1.5; color:#152e38; font-variant-numeric:tabular-nums }
+.trial-panel * { box-sizing:border-box }
+.trial-panel h2,.trial-panel h3,.trial-panel p { margin:0 }
+.trial-panel h2 { font-size:23px }
+.trial-panel h3 { font-size:17px }
+.trial-panel small { color:#617681; font-size:13px; font-weight:400 }
+.trial-heading,.trial-head,.trial-wins { display:flex; align-items:center; gap:14px; flex-wrap:wrap }
+.trial-heading>span { background:#dff3ee; color:#006856; border-radius:16px; padding:4px 12px; font-size:13px }
+.trial-note { padding:10px 0 19px; color:#526976 }
+.trial-stats,.trial-layout { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); margin-bottom:18px }
+.trial-stats { border-radius:14px; background:#103e48; color:white; overflow:hidden }
+.trial-stats>div { padding:18px 25px; border-right:1px solid #31606a }
+.trial-stats small { color:#c7e7e8 }
+.trial-stats b { font-size:24px; display:block; margin-top:3px }
+.trial-layout { grid-template-columns:minmax(0,1.17fr) minmax(0,1fr); gap:18px; align-items:start }
+.trial-panel article,.trial-guide { border:1px solid #dce6e9; background:white; border-radius:14px; overflow:hidden }
+.trial-head { padding:14px 20px; justify-content:space-between; border-bottom:1px solid #e6edef; min-height:68px }
+.trial-head select { padding:8px 12px; border:1px solid #cfdee1; border-radius:8px; color:inherit; font-size:14px; background:white }
+.trial-wins { margin:16px; padding:12px 16px; background:#edf8f6; color:#056e63; border-radius:9px; justify-content:space-between }
+.trial-result { display:grid; grid-template-columns:1.35fr 1fr 1fr .85fr; gap:6px; margin:0 20px;
+  border-bottom:1px solid #e8eef0; padding:7px 0; text-align:right; align-items:center }
+.trial-result>span:first-child { text-align:left }
+.trial-result small { display:block; font-size:12px }
+.trial-foot,.trial-guide p { padding:12px 20px; color:#56717b; font-size:13px; overflow-wrap:anywhere }
+.trial-guide summary { padding:15px 20px; color:#00685f; font-weight:600 }
+.trial-panel summary { cursor:pointer }
+.trial-pending { padding:32px 20px; background:#f7fbfb }
+.trial-pending p { padding-top:10px; line-height:1.8 }
+#trial-list { max-height:725px; overflow:auto }
+#trial-list summary { display:flex; align-items:center; gap:13px; padding:16px 19px; border-bottom:1px solid #e6edef }
+#trial-list summary:hover,#trial-list details[open] summary { background:#eef8f6 }
+#trial-list summary:after { content:'＋'; color:#047565 }
+#trial-list details[open] summary:after { content:'−' }
+#trial-list i { margin-left:auto; font-style:normal; font-size:12px; font-weight:600; padding:3px 9px; border-radius:16px; white-space:nowrap }
+.ts-REVIEWABLE { color:#006755; background:#e1f5ee }
+.ts-CONFLICT { color:#a73020; background:#ffede9 }
+.ts-NEEDS_REVIEW { color:#885401; background:#fff1d9 }
+#trial-list details div { font-size:13px; padding:14px 21px; line-height:1.85; color:#40616c; overflow-wrap:anywhere }
+@media(min-width:1601px) {
+  nav { gap:11px }
+  nav button { gap:4px; padding-inline:1px }
+  .bar { gap:14px }
+}
+@media(min-width:961px) and (max-width:1050px) {
+  nav button { font-size:12px }
+  nav { gap:4px }
+}
+@media(max-width:960px) {
+  .trial-layout { grid-template-columns:minmax(0,1fr) }
+  .trial-stats>div { padding:16px }
+}
+@media(max-width:630px) {
+  .trial-panel { font-size:13px; padding-top:15px }
+  .trial-stats small,.trial-heading small { font-size:12px }
+  .trial-heading { gap:6px 13px }
+  .trial-heading small { width:100% }
+  .trial-panel h2 { font-size:19px }
+  .trial-stats { grid-template-columns:repeat(2,1fr) }
+  .trial-stats>div { padding:11px 15px; border-bottom:1px solid #325d65 }
+  .trial-stats b { font-size:19px }
+  .trial-head { padding:10px 12px; min-height:50px }
+  .trial-result { font-size:12px; margin:0 9px; gap:3px; grid-template-columns:1.25fr .91fr .91fr 1fr }
+  .trial-result small { font-size:11px }
+  .trial-wins { margin:9px; gap:5px; padding:10px; font-size:12px }
+  #trial-list summary { padding:12px 9px; gap:6px; font-size:12px }
+  #trial-list i { padding-inline:6px }
+  #trial-list details div { padding:11px }
+}

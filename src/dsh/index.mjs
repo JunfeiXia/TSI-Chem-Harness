@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { trialIds } from '../trial.mjs'
 import { createHash } from 'node:crypto'
 import { closeSync, constants, fstatSync, lstatSync, openSync, readSync } from 'node:fs'
 import { isAbsolute } from 'node:path'
@@ -455,14 +456,14 @@ function registerChange(ctx) {
 // The host receives a grounded brief. It cannot invoke a nested model,
 // upload a dossier, choose a URL, supply a prompt or register a decision.
 function registerAssist(ctx) {
-  const choices = { caseId: challengeIds() }
+  const choices = { caseId: [...challengeIds(), ...trialIds()] }
   const properties = enumProperties(choices)
   const string = { type: 'string' }
   const ids = { type: 'array', items: string }
   const integer = { type: 'integer' }
   ctx.tools.register({
     name: 'tsi_chem_assist_change',
-    description: 'Explain a public synthetic change using local evidence, gaps and review tasks. K001–018 supplier, K019–036 equipment, K037–054 line, K055–072 combined. No model call, private data or approval.',
+    description: 'Explain a public synthetic change using local evidence, gaps and review tasks. K001–018 supplier, K019–036 equipment, K037–054 line, K055–072 combined, T001–054 multi-site trials. No model call, private data or approval.',
     parameters: closed(properties),
     output: {
       schema: closed({

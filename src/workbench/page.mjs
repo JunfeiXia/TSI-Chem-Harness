@@ -9,6 +9,8 @@ import { verificationIds, verificationDemo } from '../verification.mjs'
 import { demoInput, revisionIds } from '../dossier.mjs'
 import { changeDemo, changeScenarios } from '../change.mjs'
 import { batchData } from './batch-data.mjs'
+import { trialApp } from './trial-report.mjs'
+import { controlTrial } from '../core/trial-score.mjs'
 import { reviewDossier } from '../intake.mjs'
 import { diffDossiers } from '../core/revisions.mjs'
 import { reasons } from './revision-report.mjs'
@@ -92,6 +94,7 @@ let revisions
 let engineering
 let reports
 let batch
+let trial
 export function demoDesk() {
   batch ??= batchData()
   return batch.desk
@@ -109,7 +112,8 @@ export function buildPage(token = '', index = loadPrecedents(), enableAssist = f
   const verification = Object.fromEntries(verificationIds.map(id => [id, verificationDemo(id)]))
   revisions ??= versionSamples()
   batch ??= batchData()
-  const data = JSON.stringify({ version: pkg.version, catalog, reports, plans, diagrams, engineering,
+  trial ??= controlTrial()
+  const data = JSON.stringify({ version: pkg.version, catalog, reports, plans, diagrams, engineering, trial,
     verification, revisions, batch, liveAssist: Boolean(token && enableAssist) }).replaceAll('<', '\\u003c')
   const page = `<title>TSI Chem · 化学研发工作台</title>
 <link rel="icon" href="data:,">
@@ -119,7 +123,8 @@ ${text('engineering.css')}
 ${text('verification.css')}
 ${text('versions.css')}
 ${text('change.css')}
-${text('batch.css')}</style></head>
+${text('batch.css')}
+${text('trial.css')}</style></head>
 <body>
 <header id="header"></header>
 <main id="main"></main>
@@ -134,6 +139,7 @@ ${text('verification-ui.js')}
 ${text('versions-ui.js')}
 ${text('change-ui.js')}
 ${text('batch-ui.js')}
+${trialApp.toString()}
 openBookmark()
 render()</script>
 </body></html>`

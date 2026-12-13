@@ -7,6 +7,7 @@ import test from 'node:test'
 import { apply, createHarness, inject, name } from '../src/dsh/index.mjs'
 import { changeSummary } from '../src/change.mjs'
 import { challengeIds } from '../src/batch.mjs'
+import { trialIds } from '../src/trial.mjs'
 import { assistChange } from '../src/core/assistant.mjs'
 import {
   compareDemoRevisions, compareRoutes, lineageDemo, scaleupDemo, reviewEngineering, reviewPlan, loadPrecedents,
@@ -303,9 +304,10 @@ test('revision comparisons reject equal IDs, local data and invalid raw argument
 test('assistant serves only grounded local briefs for the frozen public challenge IDs', async () => {
   const tool = registeredTool(9)
   assert.deepEqual(tool.parameters.required, ['caseId'])
-  assert.deepEqual(tool.parameters.properties.caseId.enum, challengeIds())
+  const ids = [...challengeIds(), ...trialIds()]
+  assert.deepEqual(tool.parameters.properties.caseId.enum, ids)
   assert.equal(tool.parameters.additionalProperties, false)
-  for (const caseId of challengeIds()) {
+  for (const caseId of ids) {
     const result = await tool.execute({ caseId }, active)
     assert.equal(result.authorized, false)
     assert.equal(result.mode, 'local')
