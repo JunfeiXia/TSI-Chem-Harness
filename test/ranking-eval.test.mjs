@@ -45,11 +45,11 @@ function refresh(input) {
   for (const row of input.tables.compliance) row.scopeKey = scopes.line
 }
 
-test('the prior comparison reproduces all public P4.10 local orders before the algorithm change', () => {
+test('the prior comparison reproduces all public P4.11 local orders before the algorithm change', () => {
   const orders = [...challengeCases(), ...trialCases()].map(({ id, before, after }) =>
     [id, priorRanking(before, after)])
   assert.equal(orders.length, 126)
-  assert.equal(fingerprint(orders), '8c92cdae080d81b4fe151f47af066407a45047ce06d618220f8a24a6056a6b4d')
+  assert.equal(fingerprint(orders), 'cc98f4541981c18143b5502c3c6c75617860ed013982fa40406e7f3e7fe7ba3b')
 })
 
 const script = fileURLToPath(new URL('../tools/evaluation/ranking.mjs', import.meta.url))
@@ -74,8 +74,8 @@ test('prediction precedes any labels, score replays by ID, and summary contains 
   assert.equal(first.stderr + first.stdout, '')
   assert.deepEqual(readdirSync(cwd).sort(), ['input', 'pred'])
   const frozen = read('pred')
-  assert.equal(frozen.version, '1.2.0')
-  assert.equal(frozen.priorVersion, '1.1.1')
+  assert.equal(frozen.version, '1.3.0')
+  assert.equal(frozen.priorVersion, '1.2.0')
   assert.equal(frozen.domainRecallAt3TolerancePp, 3)
   assert.equal(frozen.priorOrdersDigest, fingerprint(frozen.rows.map(r => [r.id, r.prior])))
   for (const row of frozen.rows) assert.deepEqual(row.prior.toSorted(), row.ranked.toSorted())
@@ -103,12 +103,13 @@ test('prediction precedes any labels, score replays by ID, and summary contains 
   assert.equal(summary.predictionsDigest, hash('pred'))
   assert.equal(summary.labelsDigest, hash('key'))
   assert.equal(summary.knowledgeDigest, frozen.knowledgeDigest)
-  assert.equal(summary.comparison, 'P4.11 vs P4.10')
+  assert.equal(summary.comparison, 'P4.12 vs P4.11')
   assert.equal(summary.evaluationMode, 'automated')
   assert.equal(summary.humanEvaluation, null)
   assert.equal(summary.simulatedReview, null)
   assert.deepEqual(summary.gates, { statusAndBlocks: 'PASS', pooledRecallAt3: hits(3) >= 3 ? 'PASS' : 'FAIL',
     overallHitAt1: hits(1) === 2 ? 'PASS' : 'FAIL', processHitAt1: 'NOT_TESTED',
+    equipmentHitAt1: prefixHits(left,a.refs,1) ? 'PASS' : 'FAIL', materialHitAt1: 'NOT_TESTED',
     domainRecallAt3: { process: 'NOT_TESTED', equipment: prefixHits(left, a.refs, 3) ? 'PASS' : 'FAIL',
       material: 'NOT_TESTED', quality: 'NOT_TESTED', compliance: rightHits >= 2 ? 'PASS' : 'FAIL' } })
   assert.equal(summary.domainRegressions.length === 0, overall)
@@ -238,13 +239,18 @@ test('overall and process first-hit losses independently block an otherwise leve
   assert.equal(processLoss.status, 'FAIL')
   assert.equal(processLoss.gates.overallHitAt1, 'PASS')
   assert.equal(processLoss.gates.processHitAt1, 'FAIL')
+  const material = rankingGates({statusMismatches:0,blockMismatches:0,...counts(8)},
+    {material:counts(7),equipment:counts(9),quality:{cases:0},process:{cases:0},compliance:{cases:0}})
+  assert.equal(material.gates.materialHitAt1,'FAIL')
+  assert.equal(material.status,'FAIL')
   const allowed = decide(9, 7)
-  assert.equal(allowed.status, 'PASS')
+  assert.equal(allowed.status, 'FAIL')
+  assert.equal(allowed.gates.equipmentHitAt1, 'FAIL')
   assert.equal(allowed.domainRegressions[0].domain, 'equipment')
   assert.equal(allowed.domainRegressions[0].deltaHitAt1Pp, -10)
 })
 
-test('paired process and equipment scoring preserves the frozen P4.10 orders in private audit', t => {
+test('paired process and equipment scoring preserves the frozen P4.11 orders in private audit', t => {
   const { write, run, read } = workspace(t)
   const pair = id => ({ id, before: example, after: structuredClone(example) })
   const a = pair('H811')

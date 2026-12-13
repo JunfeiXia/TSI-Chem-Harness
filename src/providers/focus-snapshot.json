@@ -1,0 +1,100 @@
+{
+  "contract": "tsi.strategy-summary/1",
+  "synthetic": true,
+  "authorized": false,
+  "humanEvaluation": null,
+  "simulatedReview": null,
+  "suite": "focus",
+  "planDigest": "7230f65cf28b08fd37bb4af7abcf31c49cf40cfa8be6fca493f215135a65f993",
+  "comparisonDigest": "1cc5481b2118bf93dbbd142f5cd4fb789dc7888cfbb8db5998aa20bf3470ee3b",
+  "cases": 12,
+  "requests": 24,
+  "allModel": 12,
+  "arms": {
+    "standard": {
+      "model": 12,
+      "fallback": 0,
+      "changed": 2,
+      "commonModel": {
+        "cases": 12,
+        "relevant": 36,
+        "rawHits": 19,
+        "fusedHits": 32
+      },
+      "guarded": {
+        "retained": 11,
+        "reverted": 1,
+        "fallback": 0,
+        "changed": 1,
+        "first": 12,
+        "hits": 33,
+        "five": 36
+      },
+      "includingFallback": {
+        "cases": 12,
+        "relevant": 36,
+        "before": {
+          "first": 12,
+          "hits": 33,
+          "five": 36,
+          "recallAt3": 0.9166666666666666
+        },
+        "after": {
+          "first": 11,
+          "hits": 32,
+          "five": 36,
+          "recallAt3": 0.8888888888888888
+        },
+        "deltaRecallAt3": -0.027777777777777776,
+        "improved": 0,
+        "tied": 11,
+        "declined": 1,
+        "exact": 12,
+        "missedBlocks": 0
+      }
+    },
+    "anchored": {
+      "model": 12,
+      "fallback": 0,
+      "changed": 2,
+      "commonModel": {
+        "cases": 12,
+        "relevant": 36,
+        "rawHits": 20,
+        "fusedHits": 32
+      },
+      "guarded": {
+        "retained": 11,
+        "reverted": 1,
+        "fallback": 0,
+        "changed": 1,
+        "first": 12,
+        "hits": 33,
+        "five": 36
+      },
+      "includingFallback": {
+        "cases": 12,
+        "relevant": 36,
+        "before": {
+          "first": 12,
+          "hits": 33,
+          "five": 36,
+          "recallAt3": 0.9166666666666666
+        },
+        "after": {
+          "first": 12,
+          "hits": 32,
+          "five": 36,
+          "recallAt3": 0.8888888888888888
+        },
+        "deltaRecallAt3": -0.027777777777777776,
+        "improved": 0,
+        "tied": 11,
+        "declined": 1,
+        "exact": 12,
+        "missedBlocks": 0
+      }
+    }
+  },
+  "digest": "77570c4ec55c239ffbc98402bdfb6440c9e4d320e7ab9b8b295023c1e86b838f"
+}

@@ -1,8 +1,10 @@
 # TSI Chem Harness
 
-面向有机合成与精细化工研发的 DeepSeek Harness 只读插件。`0.1.0-alpha.15` 默认提供十二种工具，配置 ORD 摘要后共十三种。
+面向有机合成与精细化工研发的 DeepSeek Harness 只读插件。`0.1.0-alpha.16` 默认提供十二种工具，配置 ORD 摘要后共十三种。
 
-- **[多领域证据排序](docs/multidomain.md)** 在 150 对新编未公开虚构档案上，前三条关键原件覆盖从 264/329 到 274/329。[压力测试](docs/stress.md)覆盖 4,096 组组合变更。[DeepSeek 三策略对照](docs/strategies.md)仅使用公开练习，合并后未超过本地排序。默认离线，人工和模拟评审均留空。
+- **[P4.12 设备与来料原件定位](docs/focus.md)** 通过[跨领域路径](docs/knowledge-links.md)追溯来料、工序、设备和范围证明，在[工作台](http://127.0.0.1:4196/#knowledge/K001)对照当前与历史档案。180 对新编虚构档案的前三条命中从 369/488 升至 371/488，首条持平。新增 DeepSeek 辅排保护和[串并行性能基准](docs/performance.md)。
+
+- **[P4.11 多领域证据排序](docs/multidomain.md)** 在 150 对新编未公开虚构档案上，前三条关键原件覆盖从 264/329 到 274/329。[压力测试](docs/stress.md)覆盖 4,096 组组合变更。[DeepSeek 三策略对照](docs/strategies.md)仅使用公开练习，合并后未超过本地排序。默认离线，人工和模拟评审均留空。
 
 - **[自动评测与关联排序](docs/automatic.md)** 通过 `npm run benchmark` 比较同一批公开原件的两版排序。查看首条、前三条和前五条的覆盖情况，按工厂、路线和设备体系分析差异。人工和模拟评审指标留空。
 

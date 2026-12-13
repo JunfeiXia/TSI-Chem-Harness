@@ -33,22 +33,22 @@
   "multiBlock": 1830,
   "candidates": 99832,
   "blockers": 5983,
-  "replayDigest": "e9622f2db88d72debddba9353da5fcaf75c4bab4774fbe3f0c6048ded2e64822",
-  "elapsedMs": 45508.12,
-  "casesPerSecond": 90.006,
+  "replayDigest": "9a02e663a863e8ee5b4914abbcd93c6c4c059d2c8f936b0d99f74ef5163c9900",
+  "elapsedMs": 38621.563,
+  "casesPerSecond": 106.055,
   "firstRankMs": {
-    "p50": 3,
-    "p95": 5.228,
-    "p99": 6.383,
-    "max": 11.612
+    "p50": 2.76,
+    "p95": 3.558,
+    "p99": 4.222,
+    "max": 11.415
   },
   "caseMs": {
-    "p50": 10.639,
-    "p95": 14.84,
-    "p99": 17.035,
-    "max": 28.623
+    "p50": 9.185,
+    "p95": 10.925,
+    "p99": 12.647,
+    "max": 23.591
   },
-  "maxRSSKiB": 207752,
+  "maxRSSKiB": 207664,
   "humanEvaluation": null,
   "simulatedReview": null
 }

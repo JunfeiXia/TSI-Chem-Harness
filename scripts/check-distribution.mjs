@@ -38,6 +38,9 @@ const dist = [
   'src/core/knowledge-policy.mjs', 'src/core/auto-benchmark.mjs', 'src/benchmark-cli.mjs',
   'src/core/ranking-policy.mjs', 'src/core/strategies.mjs', 'src/strategies-cli.mjs',
   'src/providers/strategy-snapshot.json', 'src/providers/stress-snapshot.json',
+  'docs/knowledge-links.md', 'docs/performance.md', 'docs/focus.md',
+  'src/core/knowledge-links.mjs', 'src/core/assisted-ranking.mjs', 'src/core/ranking-focus.mjs',
+  'src/providers/focus-snapshot.json', 'src/providers/performance-snapshot.json',
   'docs/stress.md', 'docs/strategies.md', 'docs/multidomain.md',
   'src/workbench/benchmark-ui.js', 'src/workbench/benchmark.css', 'docs/automatic.md',
   'src/core/knowledge.mjs', 'src/providers/knowledge.mjs', 'src/core/ranking.mjs',
@@ -59,6 +62,7 @@ const dist = [
   'src/dsh/index.mjs', 'src/index.mjs', 'src/providers/synthetic.mjs'
 ]
 const repo = [...dist, '.gitattributes', '.gitignore', '.github/workflows/ci.yml',
+  'test/performance.test.mjs', 'tools/evaluation/performance.mjs', 'test/knowledge-links.test.mjs', 'test/focus.test.mjs',
   'test/auto-benchmark.test.mjs',
   'test/strategies.test.mjs', 'test/stress.test.mjs', 'tools/evaluation/stress.mjs',
   'tools/evaluation/ranking.mjs', 'test/ranking.test.mjs', 'test/ranking-eval.test.mjs', 'test/knowledge.test.mjs',

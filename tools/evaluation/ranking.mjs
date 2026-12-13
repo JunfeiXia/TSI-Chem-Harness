@@ -12,7 +12,7 @@ import { trialCases } from '../../src/providers/trial.mjs'
 
 const domains = ['process', 'equipment', 'material', 'quality', 'compliance']
 const states = ['REVIEWABLE', 'CONFLICT', 'NEEDS_REVIEW']
-const protocol = { version: '1.2.0', priorVersion: '1.1.1', comparison: 'P4.11 vs P4.10',
+const protocol = { version: '1.3.0', priorVersion: '1.2.0', comparison: 'P4.12 vs P4.11',
   domainRecallAt3TolerancePp: 3, evaluationMode: 'automated', humanEvaluation: null, simulatedReview: null }
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
 const seal = body => ({ ...body, digest: fingerprint(body) })
@@ -43,7 +43,7 @@ function read(path) {
 // Pin implementation bytes even when a version number has not been bumped.
 function sourceDigest() {
   const files = ['tools/evaluation/ranking.mjs', 'src/intake.mjs', 'src/providers/intake.json',
-    'src/providers/knowledge.mjs', ...['intake-file', 'ranking', 'assistant', 'knowledge', 'review-scope',
+    'src/providers/knowledge.mjs', ...['intake-file', 'ranking', 'ranking-focus', 'assistant', 'knowledge', 'review-scope',
       'revisions', 'transfer', 'review', 'multilot', 'handoff', 'verification', 'change-control']
       .map(name => 'src/core/' + name + '.mjs')]
   const source = file => new URL('../../' + file, import.meta.url)
@@ -239,12 +239,13 @@ export function rankingGates(total, groups) {
         deltaHitsAt1, deltaHitAt1Pp: 100 * deltaHitsAt1 / cases, recallAt3Gate: domainRecallAt3[domain] })
     }
   }
-  const process = groups.process
+  const first = group => group.cases ? gate(group.ranked.hitsAt1 >= group.prior.hitsAt1) : 'NOT_TESTED'
   const overall = {
     statusAndBlocks: gate(total.statusMismatches === 0 && total.blockMismatches === 0),
     pooledRecallAt3: gate(total.ranked.hitsAt3 >= total.prior.hitsAt3),
     overallHitAt1: gate(total.ranked.hitsAt1 >= total.prior.hitsAt1),
-    processHitAt1: process.cases ? gate(process.ranked.hitsAt1 >= process.prior.hitsAt1) : 'NOT_TESTED'
+    processHitAt1: first(groups.process), equipmentHitAt1: first(groups.equipment),
+    materialHitAt1: first(groups.material)
   }
   const status = gate(![...Object.values(overall), ...Object.values(domainRecallAt3)].includes('FAIL'))
   return { status, gates: { ...overall, domainRecallAt3 }, domainRegressions }

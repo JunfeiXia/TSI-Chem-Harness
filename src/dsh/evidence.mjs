@@ -33,7 +33,8 @@ export function registerEvidence(ctx) {
     output: { render, schema: shape({ ...flags, caseId, status: string, blocks: list, unresolved: list,
       digest: string, knowledgeDigest: string, top: { type: 'array', items: shape({
         ref: string, table: string, kind: string, score: { type: 'integer' }, linkScore: { type: 'integer' },
-        domain: string, diversityPenalty: { type: 'integer' }, reasons: list, direct: list, cards: list
+        domain: string, diversityPenalty: { type: 'integer' }, reasons: list, direct: list, cards: list,
+        focusScore: { type: 'integer' }, anchors: list
       }) } }) },
     async execute(input, exec) {
       exec.signal.throwIfAborted()

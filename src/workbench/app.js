@@ -3,7 +3,7 @@
 
 const byId = id => document.getElementById(id)
 const { version, catalog, reports, plans, diagrams, engineering, verification, revisions, batch,
-  liveAssist, trial, knowledge, strategySnapshot, stressSnapshot } = JSON.parse(byId('data').textContent)
+  liveAssist, trial, knowledge, strategySnapshot, stressSnapshot, focusSnapshot, performanceSnapshot } = JSON.parse(byId('data').textContent)
 const token = document.querySelector('meta[name=tsi-token]').content
 const { targets } = catalog
 const nav = { routes: '路线比较', plan: '多步规划', engineering: '联动评审', verification: '档案核查',

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 let benchmarkFilter = ''
 let benchmarkView = 'local'
-const benchmarks = { local:trial, strategies:strategySnapshot, stress:stressSnapshot }
-const benchNav = () => segment('bench',{local:'排序对照',strategies:'DeepSeek 策略',stress:'压力测试'},benchmarkView)
+const benchmarks = { local:trial, strategies:focusSnapshot, legacy:strategySnapshot, stress:stressSnapshot, performance:performanceSnapshot }
+const benchNav = () => segment('bench',{local:'排序对照',strategies:'DeepSeek 策略',stress:'压力测试',performance:'性能基准'},benchmarkView === 'legacy' ? 'strategies' : benchmarkView)
 const benchStats = cells => `<div class="trial-stats">${cells.map(([label,value]) =>
   `<div><small>${label}</small><b>${value}</b></div>`).join('')}</div>`
 
@@ -33,10 +33,58 @@ function strategyPanel(s) {
     </article>`
 }
 
+function focusPanel(s) {
+  const baseline = s.arms.standard.includingFallback
+  const valid = s.arms.anchored.model + s.arms.standard.model
+  const cards = Object.entries(s.arms).map(([key,a]) => {
+    const score = a.includingFallback
+    const g = a.guarded
+    return `<article><div class="cap"><h3>${key === 'standard' ? '默认提示' : '按原件定位'}</h3>
+      <small>通过校验 ${a.model} / ${s.cases}</small></div><div class="bench-body">
+      ${kv('模型首引命中',a.commonModel.rawHits+' / '+a.commonModel.relevant)}
+      ${kv('直接辅排首条',score.after.first+' / '+s.cases)}
+      ${kv('直接辅排前三条',score.after.hits+' / '+score.relevant)}
+      ${kv('恢复本地顺序',g.reverted+' 例')}
+      ${kv('保护后前三条',g.hits+' / '+score.relevant)}
+      ${kv('保护后顺序变化',g.changed+' 例')}
+      </div></article>`
+  }).join('')
+  return `<p class="trial-note">P4.12 · deepseek-flash · 同一批公开案例，交替交换两组提示的请求顺序。页面只读历史结果。</p>
+    ${benchStats([['案例',s.cases],['请求',s.requests],['通过校验',valid+' / '+s.requests],
+      ['本地前三条命中',baseline.before.hits+' / '+baseline.relevant]])}
+    <div class="bench-arms">${cards}<article><div class="cap"><h3>首条和前三条保护</h3></div>
+      <div class="bench-body">模型改变本地首条或前三条名单时，恢复完整本地排序。其余情况可以调整阅读顺序。
+      <p>本次直接辅排少命中一条。保护规则是在看到结果后加入的，同批回放只能证明保护生效。</p>
+      <p>人工和模拟评估留空。未公开档案不参与模型请求。</p></div></article></div>
+    <p class="trial-note">首引取每个缺口和岗位行动的第一条原件，去重后取前三。保护后覆盖与本地相同。
+      <button class="link" data-act="bench/legacy">查看 P4.11 三策略记录</button></p>`
+}
+
+function performancePanel(s) {
+  const { serial, parallel, config, comparison, limits } = s
+  const ms = x => x.toFixed(2)+' ms'
+  const groupNames = { 'K.supplier':'供应商', 'K.equipment':'设备', 'K.line':'产线', 'K.compound':'复合变更' }
+  const lane = (name,l) => `<article><div class="cap"><h3>${name}</h3><small>${l.samples} 次</small></div>
+    <div class="bench-body">${kv('每秒档案对',l.opsPerSecond.toFixed(2))}
+      ${kv('P50',ms(l.latencyMs.p50))}${kv('P95',ms(l.latencyMs.p95))}${kv('P99',ms(l.latencyMs.p99))}
+      ${kv('进程内存峰值',l.rssPeakMiB.toFixed(1)+' MiB')}</div></article>`
+  return `<p class="trial-note">P4.12 · 本机排序计时 · 126 对公开样例循环复用。各线程预热 ${config.warmup} 次，计时不含启动和预热。</p>
+    ${benchStats([['每组测量',config.samples],['并行线程',config.workers],['吞吐比',(parallel.opsPerSecond/serial.opsPerSecond).toFixed(2)+' ×'],
+      ['同机复测',comparison.status === 'PASS' ? '通过' : comparison.status]])}
+    <div class="bench-arms">${lane('单线程',serial)}${lane('并行工作线程',parallel)}
+      <article><div class="cap"><h3>各组 P95</h3><small>串行 / 并行 · 毫秒</small></div><div class="bench-body">
+      ${Object.entries(serial.groups).map(([key,v])=>kv(groupNames[key] ?? '路线 '+key.slice(2),
+        v.latencyMs.p95.toFixed(2)+' / '+parallel.groups[key].latencyMs.p95.toFixed(2))).join('')}</div></article></div>
+    <article class="bench-body"><h3>同机复测条件</h3>
+      <p>串行和并行结果摘要一致。P95 不超过 ${limits.maxP95Ms} ms，吞吐每秒至少 ${limits.minOps} 对，进程采样峰值不超过 ${limits.maxRssMiB} MiB。同机回归容差 ${limits.maxRegressionPct}%。</p>
+      <p>同一版本连续测量两次。吞吐比反映本机并行计算表现，无法据此推算服务并发容量或跨版本提速。</p>
+    </article>`
+}
+
 function stressPanel(s) {
   const rows = (title,values,names) => `<article><div class="cap"><h3>${title}</h3></div>
     <div class="bench-body">${Object.entries(values).map(([k,v]) => kv(names[k],v)).join('')}</div></article>`
-  return `<p class="trial-note">P4.11 单进程运行快照 · 公开虚构样例组合。每组分别核对首次、重复和表内行序反转后的结果。</p>
+  return `<p class="trial-note">P4.12 单进程运行快照 · 公开虚构样例组合。每组分别核对首次、重复和表内行序反转后的结果。</p>
     ${benchStats([['唯一组合',s.unique],['排序次数',s.rankCalls],['多领域未决',s.multiDomain],['多项阻断',s.multiBlock]])}
     <div class="bench-arms">
       ${rows('未决项涉及的案例',s.issues,kbDomains)}
@@ -52,7 +100,7 @@ function stressPanel(s) {
 
 function benchmarkPage(root, data) {
   if (benchmarkView !== 'local') {
-    const panel = benchmarkView === 'stress' ? stressPanel(stressSnapshot) : strategyPanel(strategySnapshot)
+    const panel = ({stress:stressPanel,performance:performancePanel,strategies:focusPanel,legacy:strategyPanel})[benchmarkView](benchmarks[benchmarkView])
     root.innerHTML = `<section class="trial-panel bench">
       <div class="trial-heading"><h2>自动评测</h2>${benchNav()}</div>${panel}</section>`
     return
@@ -79,7 +127,7 @@ function benchmarkPage(root, data) {
     const bar = (name,hits,n,old) => `<div class="bench-line"><small>${name}</small>
       <div><i class="${old?'prev':''}" style="width:${percent(hits/n)}"></i></div><b>${hits}/${n}</b></div>`
     const comparison = (name,field,n) => `<div class="bench-chart"><h3>${name}</h3>
-      ${bar('P4.10',before[field],n,true)}${bar('P4.11',after[field],n,false)}</div>`
+      ${bar('P4.11',before[field],n,true)}${bar('P4.12',after[field],n,false)}</div>`
     const priority = r => r.top.map(ref=>`<span class="${r.matched.includes(ref)?'found':''}">${esc(ref)}</span>`).join('')
     const layout = r => {
       const delta = r.local.hits - r.prior.hits
@@ -98,7 +146,7 @@ function benchmarkPage(root, data) {
         <p class="bench-tip">每案对照同一份参考清单。统计来自开发样例，不能替代未公开档案的独立验证。</p>
       </article><article>
         <div class="cap"><h3>逐案核对</h3><small>改善 ${score.improved} · 持平 ${score.tied} · 下降 ${score.declined}</small></div>
-        <div class="bench-case bench-head"><small>案例</small><small>P4.10</small><small>P4.11</small><small>差值</small></div>
+        <div class="bench-case bench-head"><small>案例</small><small>P4.11</small><small>P4.12</small><small>差值</small></div>
         <div class="bench-list">${rows.map(layout).join('')}</div>
         <p class="bench-tip">绿色表示命中参考原件。点击案例编号查看原件和排序依据。</p>
       </article></div>`

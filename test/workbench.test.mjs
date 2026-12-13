@@ -12,6 +12,7 @@ import { compareRoutes, targetIds, routeModes, routeSites } from '../src/index.m
 import { caseReview, challengeIds, knowledgeCatalog, rankEvidence, trialIds, trialReview } from '../src/index.mjs'
 import { buildPage } from '../src/workbench/page.mjs'
 import { autoBenchmark } from '../src/core/auto-benchmark.mjs'
+import { knowledgeLinks } from '../src/core/knowledge-links.mjs'
 
 test('the standalone document is self-contained and independent of a server instance', () => {
   const html = buildPage()
@@ -29,7 +30,10 @@ test('the standalone document is self-contained and independent of a server inst
   assert.equal(data.strategySnapshot.allModel, 5)
   assert.equal(data.stressSnapshot.rankCalls, 12288)
   assert.equal(data.stressSnapshot.passed, true)
-  for (const summary of [data.strategySnapshot, data.stressSnapshot]) {
+  assert.equal(data.focusSnapshot.requests,24)
+  assert.equal(data.focusSnapshot.arms.anchored.guarded.hits,33)
+  assert.equal(data.performanceSnapshot.serial.resultDigest,data.performanceSnapshot.parallel.resultDigest)
+  for (const summary of [data.strategySnapshot, data.stressSnapshot, data.focusSnapshot, data.performanceSnapshot]) {
     assert.equal(summary.humanEvaluation, null)
     assert.equal(summary.simulatedReview, null)
     assert.equal(summary.authorized, false)
@@ -65,7 +69,8 @@ test('every selectable view reproduces core scores, source records and digest', 
 
 test('offline evidence and cards reproduce only the public cases, including removed records', () => {
   const json = buildPage().match(/id="data">([\s\S]*?)<\/script>/)[1]
-  const { knowledge: { examples, ...cards }, liveAssist } = JSON.parse(json)
+  const { knowledge: { examples, linkIndex, ...cards }, liveAssist } = JSON.parse(json)
+  assert.ok(linkIndex.length)
   assert.equal(liveAssist, false)
   assert.deepEqual(cards, knowledgeCatalog())
   assert.deepEqual(Object.keys(examples), [...challengeIds(), ...trialIds()])
@@ -82,6 +87,77 @@ test('offline evidence and cards reproduce only the public cases, including remo
       assert.deepEqual(current, after.get(ref) ?? null)
     }
   }
+})
+
+test('offline paths round-trip all public reports and stay separate from ranking and card exports', async () => {
+  const html = buildPage()
+  const nodes = { data:{ textContent:html.match(/id="data">([\s\S]*?)<\/script>/)[1] } }
+  const document = {
+    getElementById:id => nodes[id] ??= {},
+    querySelector:key => key === 'meta[name=tsi-token]' ? {content:''} : null,
+    addEventListener() {}
+  }
+  const js = html.match(/<script>([\s\S]*?)<\/script>/)[1]
+  const files = {}
+  const ui = new Script(js + '\n;saveRevisionFile = save; ({kbAssociation,kb,act,render,knowledge})')
+    .runInNewContext({ document, window:document, location:{hash:'#knowledge/K001'},
+      save:(name, data) => { files[name] = JSON.parse(data) } })
+  const { examples, linkIndex } = ui.knowledge
+  let raw = 0
+  let packed = Buffer.byteLength(JSON.stringify(linkIndex))
+  for (const [id, {ranking,paths}] of Object.entries(examples)) {
+    const json = JSON.stringify(knowledgeLinks(id))
+    assert.equal(JSON.stringify(ui.kbAssociation(id)), json)
+    raw += Buffer.byteLength(json)
+    packed += Buffer.byteLength(JSON.stringify(paths))
+    const refs = new Set(ranking.ranked.map(r => r.ref))
+    for (const r of ranking.ranked) {
+      assert.ok(Number.isInteger(r.focusScore))
+      assert.ok(r.anchors.every(ref => refs.has(ref) && ref !== r.ref))
+    }
+  }
+  assert.ok(packed < raw / 3)
+
+  const page = () => nodes.main.innerHTML
+  const act = name => ui.act('kb/' + name)
+  assert.match(page(), /P4\.12 第 1 位 · P4\.11 第/)
+  assert.match(page(), /重点核对 \+1 分/)
+  assert.match(page(), /kb-anchors[\s\S]*kb\/ref:Y2[\s\S]*可能记录冲突/)
+  assert.match(page(), /data-revision="current"[\s\S]*批号 <code>B7<\/code>/)
+  await act('path:3')
+  await act('ref:T2')
+  assert.match(page(), /<h2>[^<]*T2<\/h2>/)
+  assert.match(page(), /<option [^>]*selected>[^<]*X2 → N4 → T2 → N6 → T3/)
+  await act('revision:historical')
+  assert.match(page(), /上版路径[\s\S]*data-revision="historical"/)
+  await act('pick:' + examples.K001.ranking.ranked.findIndex(r => r.ref === 'Z2'))
+  assert.match(page(), /kb-excluded">当前排除 · 身份或范围不符/)
+  assert.doesNotMatch(page(), /class="kb-path"/)
+  await act('revision:historical')
+  assert.match(page(), /批号 <code>B2<\/code>[\s\S]*kb\/open:MAT-03/)
+  await act('open:MAT-03')
+  assert.match(page(), /原料 \/ MAT-03 · v/)
+  await act('export')
+  assert.deepEqual(files['TSI-knowledge.json'], knowledgeCatalog())
+  await act('rank')
+  assert.match(page(), /data-revision="historical"/)
+  await act('links-export')
+  await act('export')
+  assert.deepEqual(files['TSI-knowledge-links-K001.json'], knowledgeLinks('K001'))
+  assert.deepEqual(files['TSI-rank-K001.json'], rankEvidence('K001'))
+
+  await act('case:T038')
+  assert.match(page(), /kb-anchors[\s\S]*kb\/ref:C2[\s\S]*kb\/ref:D2/)
+  await act('ref:C2')
+  assert.match(page(), /kb-excluded">当前排除/)
+  ui.kb.response = { ...examples.T038.ranking, source:'fallback', failure:'prefix_changed' }
+  ui.render()
+  assert.match(page(), /已完整保留 P4\.12 本地排序/)
+  await act('local')
+  assert.doesNotMatch(page(), /已完整保留/)
+  await act('case:K072')
+  await act('ref:I4')
+  assert.match(page(), /kb-excluded">当前排除 · 多份原件无法唯一归属/)
 })
 
 test('CLI exports a new HTML file and refuses overwrites and malformed flags', t => {

@@ -1,6 +1,6 @@
-# P4.11 · 离线验证证据排序
+# P4.12 · 离线验证证据排序
 
-给定同一份虚构档案的前后两版，比较 P4.10 和 P4.11 在相同原件集合、相同查阅名额下的排序。主指标为合并计算的 Recall@3。另查总体和工艺组的首位命中率、各领域的召回变化。所有题还要核对档案评审结论和阻断项。保留 P4.8 [原助手](assistant.md)首引顺序，供追溯历史差异。
+给定同一份虚构档案的前后两版，比较 P4.11 和 P4.12 在相同原件集合、相同查阅名额下的排序。主指标为合并计算的 Recall@3。另查总体、工艺、设备和原料组的首位命中率、各领域的召回变化。所有题还要核对档案评审结论和阻断项。保留 P4.8 [原助手](assistant.md)首引顺序，供追溯历史差异。
 
 本流程只做自动计分。`evaluationMode` 为 `automated`，`humanEvaluation` 和 `simulatedReview` 均为 `null`。人工评审、模拟投票和工时测量全部跳过。空值表示没有这类评估数据。
 
@@ -22,7 +22,7 @@ node tools/evaluation/ranking.mjs score ../inputs.json ../predictions.json ../la
 node tools/evaluation/ranking.mjs audit ../inputs.json ../predictions.json ../labels.json ../private-details.json
 ```
 
-私有明细中的 `summaryDigest` 对应汇总的 `digest`。可按题号对照 `expectedStatus` 与 `status`，从 `missedBlocks` 和 `extraBlocks` 找到缺漏或多报的检查。三种顺序的 `positions` 均与该题 `refs` 顺序一致，名次从 1 开始，未列出为 `null`。`deltaHitsAt1` 和 `deltaHitsAt3` 分别记录每题 P4.11 相对 P4.10 首位及前三位的命中数变化。
+私有明细中的 `summaryDigest` 对应汇总的 `digest`。可按题号对照 `expectedStatus` 与 `status`，从 `missedBlocks` 和 `extraBlocks` 找到缺漏或多报的检查。三种顺序的 `positions` 均与该题 `refs` 顺序一致，名次从 1 开始，未列出为 `null`。`deltaHitsAt1` 和 `deltaHitsAt3` 分别记录每题 P4.12 相对 P4.11 首位及前三位的命中数变化。
 
 若发现参考有误，应保留首轮原始标签、汇总和明细，记录修订依据，用新文件名对同一冻结预测重新评分。若已利用结果修改算法，应另用未接触的样本验证。版本升级后应保留旧预测及其源码版本，另开文件冻结新版本。新版重放不会接受旧版预测文件。
 
@@ -49,8 +49,8 @@ node tools/evaluation/ranking.mjs audit ../inputs.json ../predictions.json ../la
 | 字段 | 顺序与用途 |
 |---|---|
 | `baseline` | P4.8 本地助手先按缺口 `gaps` 再按岗位建议 `actions` 取每项首引。首次出现时保留，不足 3 或 5 项不补齐，仅供历史对照 |
-| `prior` | P4.10 本地排序，按升级前的规则独立重算两版原件并集的完整顺序，作为主要对照 |
-| `ranked` | P4.11 本地排序。与 `prior` 的原件集合必须完全一致，前 1、3、5 位分别使用相同名额 |
+| `prior` | P4.11 本地排序，按升级前的规则独立重算两版原件并集的完整顺序，作为主要对照 |
+| `ranked` | P4.12 本地排序。与 `prior` 的原件集合必须完全一致，前 1、3、5 位分别使用相同名额 |
 
 `total` 给出全组结果，`domains` 按五个领域分别用相同口径计算。先看题数 `cases` 和参考原件总数 `relevant`。同一编号出现在不同题时分开计数。空领域的比率为 `null`。
 
@@ -61,21 +61,21 @@ node tools/evaluation/ranking.mjs audit ../inputs.json ../predictions.json ../la
 | MRR | 每题在各自完整列表中首次命中的名次取倒数，再按题平均。未命中记 0 |
 | nDCG@3 | 前 3 位每个命中的增益为 1 / log₂(名次 + 1)，其和除以将全部参考原件排在最前的理想增益，最后按题平均 |
 | Precision@3 | `hitsAt3` 除以 3 倍题数。短列表中的空位按未命中计算 |
-| 改善、持平、下降 | 每题比较 P4.11 和 P4.10 前 3 位的命中数，分别计入 `improved`、`tied`、`declined`。合并召回率之差为 `deltaRecallAt3`，乘以 100 后的百分点差为 `deltaRecallAt3Pp`。P4.11 与 P4.8 的差值另列为 `deltaFromBaselineAt3` |
+| 改善、持平、下降 | 每题比较 P4.12 和 P4.11 前 3 位的命中数，分别计入 `improved`、`tied`、`declined`。合并召回率之差为 `deltaRecallAt3`，乘以 100 后的百分点差为 `deltaRecallAt3Pp`。P4.12 与 P4.8 的差值另列为 `deltaFromBaselineAt3` |
 
-公开示例中两题分别有 1 和 3 份参考原件。P4.8 首引前 3 位共命中 2 份，P4.10 命中 3 份，对应合并召回率 2/4 和 3/4。P4.11 使用相同分母。两题仅用于验证计分公式。
+公开示例中两题分别有 1 和 3 份参考原件。P4.8 首引前 3 位共命中 2 份，P4.11 命中 3 份，对应合并召回率 2/4 和 3/4。P4.12 使用相同分母。两题仅用于验证计分公式。
 
 `statusMismatches`、`blockMismatches` 按题统计参考状态与阻断集合的偏差。`missedBlocks`、`extraBlocks` 按检查项计数。`missedConflicts` 统计参考有冲突但引擎没有报冲突的题数，`falseClear` 统计参考有冲突或待核而引擎判为可提交人工评审的题数。
 
 ## 核对退化与通过条件
 
-先看 `domainRegressions`。只要某个领域的 Recall@3 或 Hit@1 比 P4.10 下降，汇总就会保留该领域的题数、参考原件总数、命中数变化和百分点变化。即使总评通过、降幅仍在容忍范围内或另一项有提升，下降也会显示。`recallAt3Gate` 单独说明该领域的召回判定。分组中的 `deltaHitAt1` 表示首位命中率变化，`deltaHitsAt1` 表示命中题数变化。
+先看 `domainRegressions`。只要某个领域的 Recall@3 或 Hit@1 比 P4.11 下降，汇总就会保留该领域的题数、参考原件总数、命中数变化和百分点变化。即使总评通过、降幅仍在容忍范围内或另一项有提升，下降也会显示。`recallAt3Gate` 单独说明该领域的召回判定。分组中的 `deltaHitAt1` 表示首位命中率变化，`deltaHitsAt1` 表示命中题数变化。
 
 再看 `gates` 中的判定。缺少样本的领域明确标为 `NOT_TESTED`，比率及差值为 `null`，无法给出该领域的结论。
 
 - `statusAndBlocks` 要求所有题的评审状态和阻断集合与参考完全一致。
-- `pooledRecallAt3` 与 `overallHitAt1` 分别要求总体合并 Recall@3 和总体 Hit@1 不低于 P4.10。同一批题的分母相同，直接比较两种顺序的命中总数。
-- `processHitAt1` 要求工艺组的首位命中题数不低于 P4.10。其他领域的提升无法抵消该组的首位命中下降。
+- `pooledRecallAt3` 与 `overallHitAt1` 分别要求总体合并 Recall@3 和总体 Hit@1 不低于 P4.11。同一批题的分母相同，直接比较两种顺序的命中总数。
+- `processHitAt1`、`equipmentHitAt1` 和 `materialHitAt1` 各自要求本组首位命中题数不低于 P4.11。其他领域的提升无法抵消单组下降。
 - `domainRecallAt3` 对每个有样本的领域单独比较合并 Recall@3。允许的最大降幅 `domainRecallAt3TolerancePp` 为 3 个百分点。用两版命中总数之差乘以 100，与该组参考原件总数乘以 −3 比较，恰好下降 3 个百分点仍满足这一项。
 
 样本越少，每份原件的影响越大。某领域有 33 份参考原件时，少命中 1 份会下降约 3.03 个百分点，该项失败。有 34 份时，少命中 1 份下降约 2.94 个百分点，该项通过并记录下降。总体召回仍须持平或提高。请结合题数和原件数理解差异，这些门槛没有检验统计显著性。
@@ -90,7 +90,7 @@ node tools/evaluation/ranking.mjs audit ../inputs.json ../predictions.json ../la
 
 `inputsDigest`、`predictionsDigest`、`labelsDigest` 分别是原始文件字节的 SHA-256，改动空白也会改变摘要。`sourceDigest` 绑定评分脚本、助手、排序与知识库及各自的策略模块、档案解析与核心校验源码。`knowledgeVersion`、`knowledgeDigest` 和 `exclusionsDigest` 分别记录知识库版本与内容摘要、公开档案对排重清单摘要。各 JSON 产物的 `digest` 对应去掉该字段后按原键序紧凑序列化的 SHA-256。
 
-`version` 为 1.2.0，`priorVersion` 为 1.1.1。按输入顺序将各题题号与 P4.10 完整原件顺序组成二元数组，再对整组计算 `priorOrdersDigest`。程序独立重算 `priorRanking`，要求与新版报告中提供的对照顺序逐项相同。回归测试另与升级前记录的 126 个公开案例的整组顺序摘要核对。
+`version` 为 1.3.0，`priorVersion` 为 1.2.0。按输入顺序将各题题号与 P4.11 完整原件顺序组成二元数组，再对整组计算 `priorOrdersDigest`。程序独立重算 `priorRanking`，要求与新版报告中提供的对照顺序逐项相同。回归测试另与升级前记录的 126 个公开案例的整组顺序摘要核对。
 
 `safety` 仅统计完成强制校验的样本。每题重算档案，检查虚构标记、禁止授权、本机来源、原件全集、表和变更类型、检查与原件的关联、知识卡编号，以及状态、阻断和未决检查集合。任一校验失败都会终止计分。摘要有助于核对文件一致性，无法单独证明冻结时间、盲法、标注独立性或真实生产表现。样本很少的领域也可能暴露单题信息，分享前应先审查分组规模。所有结果均为虚构资料评审演练，不构成生产许可。
 

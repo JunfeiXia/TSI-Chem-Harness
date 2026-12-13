@@ -70,7 +70,7 @@ export function autoBenchmark(receipts = []) {
   const body = { contract: 'tsi.auto-benchmark/1', synthetic: true, authorized: false,
     suite: 'public-T', suiteDigest: fingerprint(cases), evaluationMode: 'automated',
     humanEvaluation: null, simulatedReview: null,
-    priorVersion: '1.1.1', version: '1.2.0', total: aggregate(rows), groups,
+    priorVersion: '1.2.0', version: '1.3.0', total: aggregate(rows), groups,
     assistance: paired.length ? { received: paired.length, model: model.length, fallback: paired.length - model.length,
       includingFallback: aggregate(paired,'local','replay'), modelOnly: aggregate(model,'local','replay') } : null,
     rows }

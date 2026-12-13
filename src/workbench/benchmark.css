@@ -31,6 +31,7 @@
   .bench .trial-layout { grid-template-columns:minmax(0,1fr) }
 }
 @media(max-width:560px) {
+  .bench .trial-heading .seg { display:grid; grid-template-columns:repeat(2,1fr); width:100%; gap:2px }
   .bench .trial-heading select { margin:0 }
   .bench-chart { padding:15px 14px 0 }
   .bench-case { grid-template-columns:43px 1fr 1fr 26px; padding-inline:8px; gap:3px }

@@ -61,12 +61,15 @@ test('all 126 public rankings preserve P4.8 lead order, original records, checks
     const { before, after } = review
     const { digest, ...result } = rankEvidence(id)
     assert.equal(result.contract, 'tsi.ranking/1')
-    assert.equal(result.version, '1.2.0')
-    assert.equal(result.priorVersion, '1.1.1')
-    assert.equal(result.ranked[0].ref, result.prior[0])
+    assert.equal(result.version, '1.3.0')
+    assert.equal(result.priorVersion, '1.2.0')
+    const entries = new Map(result.ranked.map(row => [row.ref,row]))
     for (const row of result.ranked) {
       assert.ok(['process','equipment','material','quality','compliance'].includes(row.domain))
       penalties.add(row.diversityPenalty)
+      assert.ok(Number.isSafeInteger(row.focusScore) && row.focusScore >= 0)
+      if (row.kind === 'removed') assert.deepEqual(row.anchors, [])
+      for (const peer of row.anchors) assert.ok(entries.get(peer).anchors.includes(row.ref))
       if (row.kind !== 'removed' && row.direct.some(check => result.unresolved.includes(check))) {
         assert.equal(row.diversityPenalty, 0)
       }

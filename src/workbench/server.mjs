@@ -7,7 +7,7 @@ import { Worker } from 'node:worker_threads'
 import { buildPage, demoDesk } from './page.mjs'
 import { challengeIds } from '../batch.mjs'
 import { trialIds } from '../trial.mjs'
-import { rankEvidence } from '../core/ranking.mjs'
+import { assistedRanking } from '../core/assisted-ranking.mjs'
 import { loadPrecedents } from '../core/precedents.mjs'
 
 const engine = fileURLToPath(new URL('../../tools/chem/engine.py', import.meta.url))
@@ -151,7 +151,7 @@ export function createWorkbenchServer(indexPath = process.env.TSI_ORD_INDEX, ass
     if (!remaining) return [429, { error: 'limit' }]
     remaining--
     const result = await assist(id)
-    return [200, rank ? rankEvidence(id, result) : result]
+    return [200, rank ? assistedRanking(id, result) : result]
   }
   const python = process.env.TSI_CHEM_PYTHON || 'python'
   let running = 0

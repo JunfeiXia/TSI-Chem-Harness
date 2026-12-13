@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { rankEvidence } from './core/ranking.mjs'
+import { assistedRanking } from './core/assisted-ranking.mjs'
 import { runLiveAssist, validateAssist } from './core/assistant.mjs'
 import { readCommandFile } from './core/intake-file.mjs'
 
@@ -16,7 +16,7 @@ try {
     if (selected.length !== 1) throw new Error()
     brief = selected[0]
   } else if (flag !== undefined) throw new Error()
-  const result = rankEvidence(caseId, brief)
+  const result = assistedRanking(caseId, brief)
   console.log(JSON.stringify(result, null, 2))
   if (result.source === 'fallback') process.exitCode = 1
 } catch {

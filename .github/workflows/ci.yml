@@ -16,6 +16,12 @@ jobs:
           package-manager-cache: false
       - run: npm ci --offline --ignore-scripts --no-audit --no-fund
       - run: npm run check
+      - name: Recheck public evidence and blocking conditions
+        run: |
+          npm run --silent benchmark > "$RUNNER_TEMP/evidence.json"
+          npm run --silent stress -- 128 > "$RUNNER_TEMP/stress.json"
+      - name: Compare serial and parallel ranking outputs
+        run: npm run --silent performance -- --samples 126 --warmup 14 --workers 2 --out "$RUNNER_TEMP/performance.json"
   ord-reader:
     runs-on: ubuntu-latest
     timeout-minutes: 10

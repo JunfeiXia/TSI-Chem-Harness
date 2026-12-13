@@ -52,7 +52,7 @@ test('six fixed public cases get identical packets, rotated instructions and bou
     assert.equal(a.fallback,0)
     assert.equal(a.includingFallback.relevant,17)
     assert.equal(a.commonModel.relevant,17)
-    assert.equal(a.includingFallback.before.hits,15)
+    assert.equal(a.includingFallback.before.hits,16)
     assert.equal(a.includingFallback.missedBlocks,0)
   }
   const summary=strategySummary(report)

@@ -11,7 +11,7 @@
 .kb { padding-bottom:20px; overflow-wrap:anywhere }
 .kb-tools,.kb-links { display:flex; flex-wrap:wrap; align-items:center; gap:10px 18px; margin-bottom:18px }
 .kb-tools input { flex:1 1 225px; max-width:420px }
-.kb-grid { display:grid; grid-template-columns:minmax(285px,32%) 1fr; gap:18px; align-items:start }
+.kb-grid { display:grid; grid-template-columns:minmax(285px,32%) minmax(0,1fr); gap:18px; align-items:start }
 .kb-scroll { position:relative; overflow-y:auto; max-height:min(68vh,710px); overscroll-behavior:contain }
 .kb-scroll button { width:100%; padding:14px 20px; text-align:left; border-bottom:1px solid #eaf0f1 }
 .kb-scroll button:hover { background:#f7fafb }
@@ -29,6 +29,21 @@
 .kb-insight { background:#f3f8f9; padding:12px 16px 12px 34px; border-radius:10px; line-height:1.9 }
 .kb-links { gap:7px }
 .kb-links button { padding:6px 9px; text-align:left; background:var(--soft); color:#00685b; font-size:13px; border-radius:6px }
+.kb-links button:hover { background:#cfede6 }
+.kb-anchors { margin:10px 0 0; font-size:13px }
+.kb-path-head,.kb-keys,.kb-endpoint { display:flex; align-items:center; flex-wrap:wrap; gap:5px 12px }
+.kb-path-head { margin:18px 0 8px; justify-content:space-between }
+.kb-path-head h3 { margin:0 }
+.kb-path-head button { padding:5px 11px }
+.kb-path { margin:8px 0 0; padding:12px 15px; border:1px solid var(--line); border-radius:10px; font-size:13px }
+.kb-path[data-revision=historical] { background:#f7f9fa; border-style:dashed }
+.kb-path select { display:block; width:100%; height:34px; text-overflow:ellipsis; margin-bottom:9px }
+.kb-path .kb-links { margin:0 0 8px }
+.kb-path .kb-links b { padding:5px 8px; background:var(--ink); color:#fff; border-radius:6px }
+.kb-keys { margin:5px 0 10px; color:var(--muted) }
+.kb-endpoint { border-top:1px solid var(--line); padding-top:7px; margin-top:7px }
+.kb-endpoint code { margin-right:auto }
+.kb-excluded { margin-top:8px; padding:8px 12px; background:#fff7e7; color:#835112; font-size:13px; border-radius:7px }
 .kb-field { display:grid; grid-template-columns:1.1fr 1fr 1fr; gap:10px; padding:8px; border-bottom:1px solid var(--line); font-size:13px }
 .kb-field code { white-space:pre-wrap }
 .kb-diff { background:#fff7e7; color:#835112 }
@@ -39,5 +54,8 @@
   .kb-detail { padding:16px }
   .kb-tools { gap:8px }
   .kb-tools input { max-width:100% }
+  .kb-path { padding:10px }
+  .kb-endpoint { gap:5px 8px }
+  .kb-endpoint code { flex-basis:100% }
   .kb-field { padding-inline:2px; gap:6px; font-size:12px }
 }

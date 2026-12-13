@@ -7,6 +7,7 @@ import { reviewScopes } from './review-scope.mjs'
 import { priorLeads, validateAssist } from './assistant.mjs'
 import { knowledgeCatalog, knowledgeFor } from './knowledge.mjs'
 import { fingerprint } from './transfer.mjs'
+import { leadCredit, locateEvidence } from './ranking-focus.mjs'
 import { diversify } from './ranking-policy.mjs'
 
 const unique = xs => [...new Set(xs)]
@@ -103,7 +104,8 @@ function collect(report, prior, changes, model) {
   if (model?.source === 'model') {
     for (const suggestion of [...model.gaps, ...model.actions]) {
       const item = rows.get(suggestion.refs[0])
-      if (item.links.some(l => l.direct >= 2 && l.f.id === (suggestion.id ?? suggestion.checks[0]))) item.boost = true
+      const link = item.links.find(l => l.f.id === (suggestion.id ?? suggestion.checks[0]))
+      if (leadCredit(item,link)) item.boost = true
     }
   }
   return [...rows.values()]
@@ -271,18 +273,24 @@ let library
 function rank(before, after, change, caseId, brief) {
   if (!before.synthetic || !after.synthetic || before.digest === after.digest) throw new TypeError('Invalid synthetic pair')
   const items = collect(after, before, change.changes, brief)
-  const prior = prioritize(linkedScores(items.map(item => ({ ...item, boost: false })))).map(item => item.ref)
+  const prior = previousOrder(items)
   const scored = linkedScores(items)
+  locateEvidence(items,scored,after)
   const ranked = prioritize(scored, diversify(scored, items))
   const blocks = after.findings.filter(f => f.status === 'BLOCK').map(f => f.id).sort()
   const unresolved = after.findings.filter(f => f.status !== 'PASS').map(f => f.id).sort()
   library ??= knowledgeCatalog().digest
-  const body = { contract: 'tsi.ranking/1', version: '1.2.0', caseId, synthetic: true, authorized: false,
-    priorVersion: '1.1.1', prior,
+  const body = { contract: 'tsi.ranking/1', version: '1.3.0', caseId, synthetic: true, authorized: false,
+    priorVersion: '1.2.0', prior,
     knowledgeDigest: library, beforeDigest: before.digest, afterDigest: after.digest,
     status: after.status, blocks, unresolved, baseline: priorLeads(before, after, change),
     source: brief?.source ?? 'local', failure: brief?.failure ?? '', assistDigest: brief?.digest ?? null, ranked }
   return { ...body, digest: fingerprint(body) }
+}
+
+function previousOrder(items) {
+  const scored = linkedScores(items.map(item => ({ ...item, boost: false })))
+  return prioritize(scored, diversify(scored, items)).map(row => row.ref)
 }
 
 export function priorRanking(beforeRaw, afterRaw) {
@@ -290,7 +298,7 @@ export function priorRanking(beforeRaw, afterRaw) {
   const after = reviewDossier(afterRaw)
   if (!before.synthetic || !after.synthetic || before.digest === after.digest) throw new TypeError('Invalid synthetic pair')
   const diff = diffDossiers(before, after)
-  return prioritize(linkedScores(collect(after, before, diff.changes, null))).map(item => item.ref)
+  return previousOrder(collect(after, before, diff.changes, null))
 }
 
 export function rankPair(beforeRaw, afterRaw) {
