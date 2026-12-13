@@ -1,6 +1,6 @@
 # 研发项目与版本快照
 
-[项目首页](../README.md) · [从模板开始](../templates/project.json) · [工程档案](revisions.md) · [工作台](workbench.md)
+[项目首页](../README.md) · [从模板开始](../templates/project.json) · [工程档案](revisions.md) · [工作台](workbench.md) · [整体验收与备份检查](acceptance.md)
 
 **换线后，原来那批失败的小试和被撤回的证明去了哪里？** 一个研发项目可以有多次请求。每份快照保留当时的活动、来源和指定档案版本。查看历史时可以复原那次请求的依据，即使原档案库已不在同一台机器上。
 

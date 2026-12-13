@@ -50,6 +50,54 @@ function registeredTool(index = 0) {
   return tools[index]
 }
 
+async function checkPublicBoundary(tool) {
+  const { parameters, output } = tool
+  const ord = tool.name === 'tsi_chem_review_ord'
+  const args = Object.fromEntries(Object.entries(parameters.properties).map(([key, field]) =>
+    [key, key === 'query' ? 'EQ-05' : field.enum[key === 'to' ? 1 : 0]]))
+  assert.equal(parameters.additionalProperties, false)
+  assert.equal(output.schema.additionalProperties, false)
+  const value = await tool.execute(args, active)
+  assert.deepEqual(Object.keys(value).sort(), [...output.schema.required].sort())
+  assert.equal(value.synthetic, !ord)
+  assert.equal(value.authorized, false)
+  for (const key of ['humanEvaluation', 'simulatedReview']) {
+    if (Object.hasOwn(value, key)) assert.equal(value[key], null)
+  }
+  assert.deepEqual(JSON.parse(output.render(args, value)[0].text), value)
+
+  // A direct host call may bypass JSON schema validation. Never execute a
+  // caller's accessors or accept data outside the advertised parameters.
+  const trap = () => assert.fail('called application-supplied code')
+  const invalid = [
+    Object.assign(Object.create({ path: 'sentinel' }), args),
+    new Proxy(args, { getPrototypeOf: trap, ownKeys: trap }),
+    { ...args, [Symbol('sentinel')]: true },
+    ...['bundle', 'root', 'path', 'store', 'journal', 'authorized', 'humanEvaluation', 'simulatedReview']
+      .map(key => ({ ...args, [key]: 'sentinel' })),
+  ]
+  for (const key of Object.keys(args)) {
+    invalid.push(Object.defineProperty({ ...args }, key, { enumerable: false }))
+    invalid.push(Object.defineProperty({ ...args }, key, { get: trap }))
+  }
+  for (const input of invalid) {
+    await assert.rejects(tool.execute(input, active), error =>
+      error instanceof TypeError && !error.message.includes('sentinel'), tool.name)
+  }
+}
+
+test('all default tools close their top-level contracts and guard raw in-process calls', async () => {
+  for (const tool of mount()) await checkPublicBoundary(tool)
+})
+
+test('project IDs, previous hashes and withdrawal dates are strings or null, never embedded records', () => {
+  const { properties: p } = registeredTool(12).output.schema
+  const { step, batch } = p.activities.items.properties
+  for (const field of [p.parent, p.request.properties.contractor, p.sources.items.properties.withdrawnOn, step, batch]) {
+    assert.deepEqual(field.oneOf, [{ type: 'string' }, { type: 'null' }])
+  }
+})
+
 test('the package patch mounts the exported Cordis plugin and all built-in review tools', () => {
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
   const patch = readFileSync(new URL('../' + pkg.dsh.bundle.patch, import.meta.url), 'utf8')
@@ -790,6 +838,7 @@ test('verified external ORD summary is loaded once and exposed without tool argu
     assert.deepEqual(routes.ranking, compareRoutes('BA').ranking)
     assert.ok(routes.routes.every(r => !Object.hasOwn(r, 'findings')))
     const tool = tools.at(-1)
+    await checkPublicBoundary(tool)
     const value = await tool.execute({}, active)
     assert.deepEqual(value, expected)
     assert.equal(value.synthetic, false)

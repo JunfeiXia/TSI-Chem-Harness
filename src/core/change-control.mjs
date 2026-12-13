@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { types } from 'node:util'
 import { fingerprint } from './transfer.mjs'
-import { diffDossiers, journal } from './revisions.mjs'
+import { diffDossiers, validHash, validId } from './revision-model.mjs'
 import { reviewRoles, reviewScopes } from './review-scope.mjs'
 import { makeBallot, validateBallot } from './independent.mjs'
 
@@ -12,7 +12,6 @@ const reasons = {
 }
 for (const values of Object.values(reasons)) Object.freeze(values)
 export const opinionReasons = Object.freeze(reasons)
-const { validId, validHash } = journal
 const check = (ok, message = '变更记录字段或取值无效') => { if (!ok) throw new TypeError(message) }
 
 // The exported local API accepts data only, including when not called via JSON files.

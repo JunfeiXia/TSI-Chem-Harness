@@ -77,7 +77,7 @@ function isLabReport(v) {
 }
 
 async function loadLab(file) {
-  if (!file || state.page !== 'lab') return
+  if (!file || state.page !== 'lab' || projectSelection.linked) return
   const pending = labSelection.pending = Symbol()
   try {
     if (!file.size || file.size > 4 * 1024 * 1024) throw new Error()
@@ -97,6 +97,7 @@ async function loadLab(file) {
 
 function labAction(action) {
   const [op, key] = action.split(':')
+  if (projectSelection.linked && ['open','reset','case'].includes(op)) return
   const report = labSelection.local ?? labs[labSelection.id]
   if (op === 'open') return byId('lab-file').click()
   if (op === 'export') {
@@ -277,14 +278,14 @@ function labPanel() {
   return `<div class="scope"><div><div class="row">
       <button class="link" data-act="page/project">研发项目</button>${icon('next', 14)}<h1>小试比较与交接</h1></div>
       <p class="hint">${esc(r.projectId)} ${esc(r.project.name)}　请求 ${esc(q.id)}　路线 ${esc(q.route)} v${q.routeVersion} · 工艺 ${esc(q.process)} v${q.processVersion}</p></div>
-    <div class="pj-upload"><div class="row">
+    ${projectSelection.linked ? '' : `<div class="pj-upload"><div class="row">
       ${local ? '<button class="link" data-act="lab/reset">清除并返回示例</button>'
         : `<select id="lab-case" aria-label="公开小试示例">${options.join('')}</select>`}
       <button class="search" data-act="lab/open">${icon('project', 15)}打开交接材料</button>
       <input hidden type="file" accept=".json,application/json" id="lab-file"></div>
-      <small>${local ? '本地材料' : '公开示例'} · 打开 CLI 交接 JSON 后离页清除</small></div></div>
+      <small>${local ? '本地材料' : '公开示例'} · 打开 CLI 交接 JSON 后离页清除</small></div>`}</div>
     ${error ? `<p class="bad" role="alert">${error}</p>` : ''}
-    ${local ? '<p class="pj-warning">本地文件 · 未验证摘要和统计结果，请用 CLI 从原项目快照重新生成。</p>' : ''}
+    ${local && !projectSelection.linked ? '<p class="pj-warning">本地文件 · 未验证摘要和统计结果，请用 CLI 从原项目快照重新生成。</p>' : ''}
     ${labComparison(r)}<div class="lab-grid">${labRoute(r)}${labHandoff(r)}</div>
     <div class="lab-grid">${labBatches(r, batch)}</div>`
 }

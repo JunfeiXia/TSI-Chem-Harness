@@ -56,9 +56,11 @@ Open the [pilot review](http://127.0.0.1:4196/#pilot/PIL1) and switch between th
 
 Open [change impact](http://127.0.0.1:4196/#impact/IMP4) and switch from IMP4 to IMP5. A supplier change affects T2 directly and T3 through its inputs. T1 retains its evidence. The second view shows how new records resolved four gaps.
 
+Use [linked reports](../docs/getting-started.en.md#trace-a-change-and-verify-a-package) to view the project, lab, pilot and impact records together. Run `npm run project -- audit STORE ID` to compare the project history against its dossier archive.
+
 ## Install the plugin
 
-To use [DeepSeek Harness](https://www.deepseek.com/harness/) (DSH), also install pnpm and DSH. Version `0.1.0-alpha.20` was tested with DSH `0.2.2-rc.5`. Open a second terminal in the repository directory and select your shell to install the package into the `web` profile.
+To use [DeepSeek Harness](https://www.deepseek.com/harness/) (DSH), also install pnpm and DSH. Version `0.1.0-alpha.21` was tested with DSH `0.2.2-rc.5`. Open a second terminal in the repository directory and select your shell to install the package into the `web` profile.
 
 **Windows PowerShell**
 
@@ -85,6 +87,6 @@ The plugin registers 16 read-only tools by default and 17 with the verified [ORD
 
 DSH can read only the built-in public examples and the optional public data summary. The local CLI can save custom fictional projects. The workbench can open exported handoff and review files. Deterministic rules produce the findings. Model assistance cannot change a verdict. `REVIEWABLE` means the example is ready for review. All outputs keep `authorized: false`. The software cannot authorize experiments, determine legal applicability or control equipment.
 
-Run `npm run check` for regression and distribution checks. Excel import and the full test suite also require Python 3. See the [core API](../src/index.mjs), [contracts](../docs/architecture.md), [benchmarks](../docs/performance.md) and [third-party notices](../THIRD_PARTY.md).
+Use `npm run acceptance` for [P5 acceptance](../docs/acceptance.md), or `npm run check:auto` for automated regression, architecture and distribution checks. Excel import and the full test suite also require Python 3. See the [core API](../src/index.mjs), [contracts](../docs/architecture.md), [benchmarks](../docs/performance.md) and [third-party notices](../THIRD_PARTY.md).
 
 Original code, documentation and fictional examples are licensed under [Apache-2.0](../LICENSE). The TSILIANG wordmark identifies the project’s source.

@@ -15,7 +15,10 @@ jobs:
           node-version: '24.x'
           package-manager-cache: false
       - run: npm ci --offline --ignore-scripts --no-audit --no-fund
-      - run: npm run check
+      - name: Automated regression and architecture boundaries
+        run: npm run check:auto
+      - name: Rehearse isolated storage round trip
+        run: npm run storage-check -- --quick
       - name: Recheck public evidence and blocking conditions
         run: |
           npm run --silent benchmark > "$RUNNER_TEMP/evidence.json"

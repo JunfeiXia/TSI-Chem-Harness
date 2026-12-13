@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import { demoInput } from './dossier.mjs'
 import { reviewDossier } from './intake.mjs'
-import { buildRevision } from './core/revisions.mjs'
-import { exampleTimeline } from './core/projects.mjs'
+import { buildRevision } from './core/revision-model.mjs'
+import { exampleTimeline } from './core/project-chain.mjs'
 
 const stamp = day => '2026-10-' + day + 'T09:00:00.000Z'
 const ref = ({ dossierId: id, version, hash }) => ({ id, version, hash })

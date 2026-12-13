@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import { types } from 'node:util'
 import { day } from './review.mjs'
-import { journal } from './revisions.mjs'
+import { validId, validHash } from './revision-model.mjs'
 import { obligations } from './compliance.mjs'
 import { fields, list, positive, requireValue } from './project-fields.mjs'
 import { checkMethod, decimal, micros } from './lab-model.mjs'
 import { fingerprint } from './transfer.mjs'
 
-const { validId, validHash } = journal
 const byRef = row => row.ref
 const states = ['verified', 'rejected', 'withdrawn']
 

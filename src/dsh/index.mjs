@@ -13,12 +13,19 @@ import { changeScenarios, changeSummary } from '../change.mjs'
 import { challengeIds } from '../batch.mjs'
 import { assistChange } from '../core/assistant.mjs'
 import { reviewRoles } from '../core/review-scope.mjs'
-import {
-  compareRoutes, createHarness, lineageDemo, lineageScenarios, routeModes, routeSites,
-  engineeringChanges, loadPrecedents, planSupplies, reviewEngineering, reviewPlan,
-  scaleupDemo, scaleupScenarios, scenarios, targetIds,
-  verificationIds, verificationDemo, compareDemoRevisions, revisionIds,
-} from '../index.mjs'
+import { createHarness } from '../harness.mjs'
+import { scenarios } from '../providers/synthetic.mjs'
+import { scaleupScenarios } from '../providers/scaleup.mjs'
+import { scaleupDemo } from '../scaleup.mjs'
+import { lineageScenarios } from '../providers/lineage.mjs'
+import { lineageDemo } from '../lineage.mjs'
+import { compareRoutes, routeModes, routeSites, targetIds } from '../chem.mjs'
+import { planSupplies } from '../core/planner.mjs'
+import { loadPrecedents } from '../core/precedents.mjs'
+import { reviewPlan } from '../planning.mjs'
+import { engineeringChanges, reviewEngineering } from '../engineering.mjs'
+import { verificationIds, verificationDemo } from '../verification.mjs'
+import { compareDemoRevisions, revisionIds } from '../dossier.mjs'
 
 export { createHarness }
 export const name = 'tsi-chem-harness'
@@ -64,27 +71,25 @@ function registerSummary(ctx, path) {
     description: 'Review data quality counts from the fixed public ORD dataset. Read-only summary, no arguments or operational approval.',
     parameters: { type: 'object', properties: {}, additionalProperties: false },
     output: {
-      schema: {
-        type: 'object',
-        properties: {
-          contract: { type: 'string', const: 'tsi.ord.summary/1' },
-          synthetic: { type: 'boolean', const: false },
-          authorized: { type: 'boolean', const: false },
-          counts: {
-            type: 'object', properties: { rows: { type: 'integer', const: 750 } },
-            required: ['rows'], additionalProperties: true,
-          },
-        },
-        required: ['contract', 'synthetic', 'authorized', 'counts'],
-        additionalProperties: true,
-      },
+      schema: closed({
+        contract: { type: 'string', const: 'tsi.ord.summary/1' },
+        synthetic: { type: 'boolean', const: false },
+        authorized: { type: 'boolean', const: false },
+        counts: closed({
+          rows: { type: 'integer', const: 750 }, materials: { type: 'integer' }, normalized: { type: 'integer' },
+          products: { type: 'integer' }, rejected: { type: 'integer' },
+        }),
+        scope: { type: 'string' }, interpretation: { type: 'array', items: { type: 'string' } },
+        source: { type: 'object' }, duplicates: { type: 'object' }, issues: { type: 'object' },
+        measurement_counts: { type: 'object' },
+      }),
       render(_args, value) {
         return [{ type: 'text', text: JSON.stringify(value) }]
       },
     },
     async execute(args, exec) {
       exec.signal.throwIfAborted()
-      if (!args || typeof args !== 'object' || Array.isArray(args) || Reflect.ownKeys(args).length) {
+      if (!plainArgs(args) || Reflect.ownKeys(args).length) {
         throw new TypeError('Expected an empty argument object.')
       }
       return structuredClone(summary)
@@ -96,6 +101,8 @@ const reviewStatus = { type: 'string', enum: ['REVIEWABLE', 'NEEDS_REVIEW', 'CON
 const closed = properties => ({
   type: 'object', properties, required: Object.keys(properties), additionalProperties: false,
 })
+const nullable = type => ({ oneOf: [{ type }, { type: 'null' }] })
+const objectRows = { type: 'array', items: { type: 'object' } }
 
 function gapSchema(contract, policy, domains) {
   return {
@@ -107,14 +114,13 @@ function gapSchema(contract, policy, domains) {
       required: domains,
       additionalProperties: false,
     },
-    findings: { type: 'array', items: { type: 'object' } },
-    gaps: { type: 'array', items: { type: 'object' } },
+    gaps: objectRows,
   }
 }
 
 // The registry does not validate raw ToolDefinition arguments. Each demo
 // accepts only its own built-in scenario names, including programmatic calls.
-function registerDemo(ctx, name, description, choices, run, extra = {}) {
+function registerDemo(ctx, name, description, choices, run, extra) {
   ctx.tools.register({
     name, description,
     parameters: {
@@ -126,30 +132,22 @@ function registerDemo(ctx, name, description, choices, run, extra = {}) {
       additionalProperties: false,
     },
     output: {
-      schema: {
-        type: 'object',
-        properties: {
-          scenario: { type: 'string', enum: [...choices] },
-          status: reviewStatus,
-          authorized: { type: 'boolean', const: false },
-          synthetic: { type: 'boolean', const: true },
-          ...extra,
-        },
-        required: ['scenario', 'status', 'authorized', 'synthetic', ...Object.keys(extra)],
-        additionalProperties: true,
-      },
+      schema: closed({
+        scenario: { type: 'string', enum: [...choices] },
+        status: reviewStatus, digest: { type: 'string' }, findings: objectRows,
+        authorized: { type: 'boolean', const: false },
+        synthetic: { type: 'boolean', const: true },
+        ...extra,
+      }),
       render(_args, value) {
         return [{ type: 'text', text: JSON.stringify(value) }]
       },
     },
     async execute(args, exec) {
       exec.signal.throwIfAborted()
-      const scenario = args && typeof args === 'object' && !Array.isArray(args) &&
-        Reflect.ownKeys(args).length === 1 && Object.getOwnPropertyDescriptor(args, 'scenario')?.value
-      if (!choices.includes(scenario)) {
-        throw new TypeError('Expected only a built-in demo scenario.')
-      }
-      return run(scenario)
+      const selected = parseRouteArgs(args, { scenario: choices }, 'scenario')
+      if (!selected) throw new TypeError('Expected only a built-in demo scenario.')
+      return run(selected.scenario)
     },
   })
 }
@@ -161,13 +159,18 @@ function enumProperties(choices) {
     [key, { type: 'string', enum: [...values] }]))
 }
 
+function plainArgs(args) {
+  return args && typeof args === 'object' && !types.isProxy(args) && !Array.isArray(args) &&
+    [Object.prototype, null].includes(Object.getPrototypeOf(args))
+}
+
 function parseRouteArgs(args, choices = routeChoices, required = 'targetId') {
-  if (!args || typeof args !== 'object' || types.isProxy(args) || Array.isArray(args) ||
-      ![Object.prototype, null].includes(Object.getPrototypeOf(args))) return
+  if (!plainArgs(args)) return
   const inputs = {}
   for (const key of Reflect.ownKeys(args)) {
     const field = Object.getOwnPropertyDescriptor(args, key)
-    if (!field?.enumerable || !Object.hasOwn(choices, key) || !choices[key].includes(field.value)) return
+    if (!field?.enumerable || !Object.hasOwn(field, 'value') ||
+        !Object.hasOwn(choices, key) || !choices[key].includes(field.value)) return
     inputs[key] = field.value
   }
   if (Object.hasOwn(inputs, required)) return inputs
@@ -185,37 +188,27 @@ function routeSummary(report) {
 
 function registerRoutes(ctx) {
   const properties = enumProperties(routeChoices)
+  const string = { type: 'string' }
+  const object = { type: 'object' }
+  const synthetic = { type: 'boolean', const: true }
+  const authorized = { type: 'boolean', const: false }
   ctx.tools.register({
     name: 'tsi_chem_compare_routes',
     description: 'Compare built-in synthetic route candidates by target, preference and site. Read-only ranking, never an operational approval.',
     parameters: { type: 'object', properties, required: ['targetId'], additionalProperties: false },
     output: {
-      schema: {
-        type: 'object',
-        properties: {
-          contract: { type: 'string', const: 'tsi.routes/1' },
-          targetId: properties.targetId,
-          synthetic: { type: 'boolean', const: true },
-          authorized: { type: 'boolean', const: false },
-          routes: {
-            type: 'array',
-            items: {
-              type: 'object',
-              properties: {
-                id: { type: 'string' }, name: { type: 'string' }, status: { type: 'string' },
-                metrics: { type: 'object' },
-                // DSH only supports a single type. Unranked candidates can have a null score.
-                score: { description: 'Numeric comparison score or null for excluded candidates.' },
-              },
-              required: ['id', 'name', 'status', 'metrics', 'score'],
-              additionalProperties: true,
-            },
-          },
-          ranking: { type: 'array', items: { type: 'string' } },
-        },
-        required: ['contract', 'targetId', 'synthetic', 'authorized', 'routes', 'ranking'],
-        additionalProperties: true,
-      },
+      schema: closed({
+        contract: { type: 'string', const: 'tsi.routes/1' }, targetId: properties.targetId,
+        synthetic, authorized, target: object, weights: object, digest: string,
+        options: closed({ mode: properties.mode, site: properties.site }),
+        routes: { type: 'array', items: closed({
+          id: string, name: string, status: reviewStatus, synthetic, authorized, digest: string,
+          metrics: object, score: nullable('number'), domains: object, provenance: object,
+          precursors: objectRows, gaps: objectRows,
+          evidence: { type: 'array', items: closed({ id: string, title: string, ref: string }) },
+        }) },
+        ranking: { type: 'array', items: string },
+      }),
       render(_args, value) {
         return [{ type: 'text', text: JSON.stringify(value) }]
       },
@@ -245,19 +238,13 @@ function registerPlans(ctx) {
     description: 'Review fixed multi-step structure hypotheses, shared inputs and step-level references. No experimental validation or authorization. ORD matching depends on a verified host index.',
     parameters: { type: 'object', properties, required: ['targetId'], additionalProperties: false },
     output: {
-      schema: {
-        type: 'object',
-        properties: {
-          contract: { type: 'string', const: 'tsi.plan-review/1' },
-          targetId: properties.targetId, synthetic: { type: 'boolean', const: true },
-          authorized: { type: 'boolean', const: false },
-          routes: { type: 'array', items: { type: 'object' } },
-          references: { type: 'array', items: { type: 'object' } },
-          ord: { type: 'object' },
-        },
-        required: ['contract', 'targetId', 'synthetic', 'authorized', 'routes', 'references', 'ord'],
-        additionalProperties: true,
-      },
+      schema: closed({
+        contract: { type: 'string', const: 'tsi.plan-review/1' }, targetId: properties.targetId,
+        synthetic: { type: 'boolean', const: true }, authorized: { type: 'boolean', const: false },
+        target: { type: 'string' }, acid: { type: 'string' }, options: closed({ supply: properties.supply }),
+        planDigest: { type: 'string' }, digest: { type: 'string' }, ord: { type: 'object' },
+        molecules: objectRows, shared: objectRows, routes: objectRows, references: objectRows,
+      }),
       render(_args, value) { return [{ type: 'text', text: JSON.stringify(value) }] },
     },
     async execute(args, exec) {
@@ -304,7 +291,7 @@ function registerEngineering(ctx) {
     }) },
     gaps: { type: 'array', items: closed({
       id: string, domain: { type: 'string', enum: domains },
-      step: { description: 'Affected step ID or null for route-level findings.' },
+      step: nullable('string'),
       status: { type: 'string', enum: ['BLOCK', 'UNKNOWN', 'CONDITIONAL'] },
       reason: string, owner: string, action: string, refs: ids,
     }) },
@@ -408,7 +395,7 @@ function registerRevisions(ctx) {
         resolved: ids,
         unresolved: { type: 'array', items: closed({
           id: string, domain: { type: 'string', enum: domains },
-          step: { description: 'Affected step ID or null for a finding without a single step.' },
+          step: nullable('string'),
           status: { type: 'string', enum: ['BLOCK', 'UNKNOWN', 'CONDITIONAL'] },
           reason: string, refs: ids,
         }) },
@@ -479,7 +466,7 @@ function registerAssist(ctx) {
         failure: string, status: reviewStatus, stage: string, summary: string, impact: string,
         retained: integer, recheck: integer, basisDigest: string, digest: string,
         gaps: { type: 'array', items: closed({
-          id: string, domain: string, step: { description: 'Step ID or null for a global check.' },
+          id: string, domain: string, step: nullable('string'),
           status: string, reason: string, refs: ids, explanation: string,
         }) },
         actions: { type: 'array', items: closed({
@@ -515,25 +502,25 @@ function registerProject(ctx) {
     output: {
       schema: closed({
         contract: { type: 'string', const: 'tsi.project-summary/1' }, projectId, version,
-        hash: string, parent: { description: 'Previous snapshot hash or null for version 1.' },
+        hash: string, parent: nullable('string'),
         digest: string, recordedAt: string, engine: string, policy: string,
         synthetic: { type: 'boolean', const: true }, authorized: { type: 'boolean', const: false },
         humanEvaluation: blank, simulatedReview: blank,
         project: closed({ id: projectId, name: string, owner: string, product: string, purpose: string, state: string }),
         request: closed({
-          id: string, stage: string, operator: string, contractor: { description: 'Contractor ID or null.' },
+          id: string, stage: string, operator: string, contractor: nullable('string'),
           asOf: string, spec: string, scale: closed({ amount: string, unit: string }),
           route: string, routeVersion: integer, process: string, processVersion: integer,
           site: string, line: string, start: string, end: string,
           dossier: closed({ id: string, version: integer, hash: string }),
         }),
         activities: rows({
-          id: string, phase: string, on: string, step: { description: 'Step ID or null.' },
-          batch: { description: 'Batch ID or null.' }, outcome: string, note: string, sources: strings,
+          id: string, phase: string, on: string, step: nullable('string'),
+          batch: nullable('string'), outcome: string, note: string, sources: strings,
         }),
         sources: rows({
           id: string, version: integer, kind: string, locator: string, digest: string, uses: strings,
-          from: string, until: string, withdrawnOn: { description: 'Source withdrawal date or null.' },
+          from: string, until: string, withdrawnOn: nullable('string'),
         }),
         dossierStatus: reviewStatus, changes: strings,
         gaps: rows({ activity: string, source: string, reason: string }),
@@ -668,15 +655,23 @@ function registerImpact(ctx) {
 export function apply(ctx) {
   registerDemo(ctx, 'tsi_chem_review_demo',
     'Review one built-in synthetic chemistry dossier. Read-only demo, never an operational approval. No user data or paths accepted.',
-    scenarios, createHarness().demo)
+    scenarios, createHarness().demo, {
+      contract: { type: 'string', const: 'tsi.review/1' }, policy: { type: 'string', const: 'pilot-dossier/1' },
+      requestId: { type: 'string' }, source: closed({ id: { type: 'string' }, version: { type: 'string' } }),
+      stages: closed({ design: reviewStatus, plan: reviewStatus, results: reviewStatus }),
+    })
   registerDemo(ctx, 'tsi_chem_review_scaleup',
     'Review a synthetic multi-step lab-to-pilot handoff, equipment fit and compliance evidence. Read-only gap report, never an approval.',
-    scaleupScenarios, scaleupDemo,
-    gapSchema('tsi.scaleup/1', 'synthetic-pilot/1', ['handoff', 'equipment', 'compliance']))
+    scaleupScenarios, scaleupDemo, {
+      ...gapSchema('tsi.scaleup/1', 'synthetic-pilot/1', ['handoff', 'equipment', 'compliance']),
+      requestId: { type: 'string' }, lab: { type: 'object' }, target: { type: 'object' }, route: objectRows,
+    })
   registerDemo(ctx, 'tsi_chem_review_lineage',
     'Review synthetic batch lineage, resource scheduling and pilot evidence. Read-only gap report, never an approval.',
-    lineageScenarios, lineageDemo,
-    gapSchema('tsi.lineage/1', 'synthetic-lineage/1', ['lineage', 'schedule', 'pilot']))
+    lineageScenarios, lineageDemo, {
+      ...gapSchema('tsi.lineage/1', 'synthetic-lineage/1', ['lineage', 'schedule', 'pilot']),
+      anchor: { type: 'string' }, trace: objectRows, pilot: { type: 'object' },
+    })
   registerRoutes(ctx)
   registerPlans(ctx)
   registerEngineering(ctx)

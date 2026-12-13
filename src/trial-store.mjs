@@ -4,10 +4,10 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 import { createHmac, randomBytes } from 'node:crypto'
-import { readCommandFile } from './intake-file.mjs'
-import { createPlan, ensure, issue, validateAnswer } from './trial-design.mjs'
-import { evaluateTrial } from './trial-score.mjs'
-import { renderTrialForm } from '../workbench/trial-form.mjs'
+import { readCommandFile } from './core/intake-file.mjs'
+import { createPlan, ensure, issue, validateAnswer } from './core/trial-design.mjs'
+import { evaluateTrial } from './core/trial-score.mjs'
+import { renderTrialForm } from './workbench/trial-form.mjs'
 
 const directory = path => mkdirSync(path, { mode: 0o700 })
 const write = (path, data) => writeFileSync(path, typeof data === 'string' ? data :

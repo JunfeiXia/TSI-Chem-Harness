@@ -56,9 +56,11 @@ npm run workbench
 
 再打开[变更影响分析](http://127.0.0.1:4196/#impact/IMP4)，从 IMP4 切换到 IMP5。换供应商后，T2 直接受影响，T3 使用其产出，T1 保留原判断。补证后可回查四项缺口如何解除。
 
+如果要同时查看项目、小试、联审和变更，请按[关联四份报告](docs/workbench.md)一次导出并加载同一项目的文件。使用 `npm run project -- audit STORE ID` 核对项目链与工程档案库。
+
 ## 安装插件
 
-要在 [DeepSeek Harness](https://www.deepseek.com/harness/zh/)（DSH）中使用，还需准备 pnpm 和 DSH。本版 `0.1.0-alpha.20` 使用 DSH `0.2.2-rc.5` 验证。在源码目录打开新终端，选择一组命令，装入 `web` 配置。
+要在 [DeepSeek Harness](https://www.deepseek.com/harness/zh/)（DSH）中使用，还需准备 pnpm 和 DSH。本版 `0.1.0-alpha.21` 使用 DSH `0.2.2-rc.5` 验证。在源码目录打开新终端，选择一组命令，装入 `web` 配置。
 
 **Windows PowerShell**
 
@@ -85,6 +87,6 @@ dsh plugin --profile web add "$PWD/$pkg" --offline --ignore-scripts
 
 DSH 仅能读取固定公开演示及选配的公开数据摘要。本地命令行可保存自己的虚构项目，工作台可浏览导出的交接与联审材料。评审结果由规则计算，模型辅助不修改判定。`REVIEWABLE` 仅表示示例材料可以提交复核。所有结果保持 `authorized: false`，不批准实验、判定法律适用性或控制设备。
 
-运行 `npm run check` 做回归及分发清单检查。Excel 导入和完整测试另需 Python 3。参见[核心接口](src/index.mjs)、[执行契约](docs/architecture.md)、[性能验证](docs/performance.md)和[第三方来源](THIRD_PARTY.md)。
+运行 `npm run acceptance` 复现 [P5 整体验收](docs/acceptance.md)，或用 `npm run check:auto` 做自动回归、架构及分发清单检查。Excel 导入和完整测试另需 Python 3。参见[核心接口](src/index.mjs)、[执行契约](docs/architecture.md)、[性能验证](docs/performance.md)和[第三方来源](THIRD_PARTY.md)。
 
 原创代码、文档和虚构案例采用 [Apache-2.0](LICENSE)。TSILIANG 字标用于标识项目来源。

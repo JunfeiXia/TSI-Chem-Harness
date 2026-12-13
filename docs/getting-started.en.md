@@ -41,11 +41,15 @@ Run these commands in the source directory with a fresh output folder.
 
 ```sh
 npm run project -- impact-demo ../impact-demo
+npm run project -- audit ../impact-demo/store PJ4
+npm run project -- reports ../impact-demo/store PJ4 5 6 ../impact-linked
 npm run project -- impact ../impact-demo/store PJ4 5 6 ../impact-demo/IMP4.json
 npm run project -- impact ../impact-demo/store PJ4 6 7 ../impact-demo/IMP5.json
 npm run project -- bundle ../impact-demo/store PJ4 2 7 ../impact-demo/transfer.json
 npm run project -- verify-bundle ../impact-demo/transfer.json
 ```
+
+The audit should return `COMPLETE` for the demo. `DETACHED` means some linked dossier versions are missing from the separate archive. In [Projects](http://127.0.0.1:4196/#project/2), click **关联四份报告** and select the four JSON files from `impact-linked` together. This binds the lab handoff to the selected pilot version. The browser checks their references and three report digests. Keep the original history for full replay.
 
 In [IMP4](http://127.0.0.1:4196/#impact/IMP4), check `directSteps` for T2, `downstreamSteps` for T3 and `gaps.opened` for four issues. The next comparison shows four explicit passes. A missing check is never counted as resolved. In DSH, ask `tsi_chem_pilot_impact` for `{"caseId":"IMP4"}`.
 
@@ -53,7 +57,7 @@ The transfer file includes **all project snapshots through the end version**, ev
 
 ## Install in DeepSeek Harness
 
-Install DSH and pnpm first. Check `node -v`, `npm -v`, `pnpm -v` and `dsh --help`. Use the [installation commands](../.github/README.md#install-the-plugin) for your shell. The package for this version is `tsi-chem-harness-0.1.0-alpha.20.tgz`. If you already have the trusted archive, pass its absolute path directly to `dsh plugin --profile web add` with `--offline --ignore-scripts`.
+Install DSH and pnpm first. Check `node -v`, `npm -v`, `pnpm -v` and `dsh --help`. Use the [installation commands](../.github/README.md#install-the-plugin) for your shell. The package for this version is `tsi-chem-harness-0.1.0-alpha.21.tgz`. If you already have the trusted archive, pass its absolute path directly to `dsh plugin --profile web add` with `--offline --ignore-scripts`.
 
 1. Run `dsh plugin --profile web list --depth 0` and check the package name and version.
 2. Start or restart `dsh --profile web`. If using another profile, use its name for all three commands. Offline installation does not configure a model.

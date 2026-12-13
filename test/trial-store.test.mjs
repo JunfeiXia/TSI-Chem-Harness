@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { issue, scriptKey } from '../src/core/trial-design.mjs'
-import { openTrial, submitTrial, trialReport } from '../src/core/trial-store.mjs'
+import { openTrial, submitTrial, trialReport } from '../src/trial-store.mjs'
 import { fingerprint } from '../src/core/transfer.mjs'
 
 const read = file => readFileSync(file, 'utf8')

@@ -62,7 +62,7 @@ function loadPilot(file) {
 }
 
 async function loadReviewFile(file, page, view, validate, clear, label) {
-  if (!file || state.page !== page) return
+  if (!file || state.page !== page || projectSelection.linked) return
   const pending = view.pending = Symbol()
   try {
     if (!file.size || file.size > 4 * 1024 * 1024) throw new Error()
@@ -82,6 +82,7 @@ async function loadReviewFile(file, page, view, validate, clear, label) {
 
 function pilotAction(action) {
   const [op, key] = action.split(':')
+  if (projectSelection.linked && ['open','reset','case'].includes(op)) return
   const report = pilotSelection.local ?? pilots[pilotSelection.id]
   if (op === 'open') return byId('pilot-file').click()
   if (op === 'export') {
@@ -253,14 +254,14 @@ function pilotPanel() {
   return `<div class="scope"><div><div class="row">
       <button class="link" data-act="page/project">研发项目</button>${icon('next', 14)}<h1>中试工程联审</h1>${badge(r.status)}</div>
       <p class="hint">${esc(r.projectId)} ${esc(r.project.name)}　路线 ${esc(q.route)} v${q.routeVersion} · 工艺 ${esc(q.process)} v${q.processVersion}</p></div>
-    <div class="pj-upload"><div class="row">
+    ${projectSelection.linked ? '' : `<div class="pj-upload"><div class="row">
       <button class="search" data-act="page/impact">${icon('versions', 15)}变更影响分析</button>
       ${local ? '<button class="link" data-act="pilot/reset">清除并返回示例</button>'
         : `<select id="pilot-case" aria-label="公开联审示例">${options.join('')}</select>`}
       <button class="search" data-act="pilot/open">${icon('project', 15)}打开联审报告</button>
       <input hidden id="pilot-file" type="file" accept=".json,application/json"></div>
-      <small>${local ? '本地文件' : '公开示例'} · CLI 联审 JSON 仅读取，不上传，离页清除</small></div></div>
+      <small>${local ? '本地文件' : '公开示例'} · CLI 联审 JSON 仅读取，不上传，离页清除</small></div>`}</div>
     ${error ? `<p role="alert" class="bad">${error}</p>` : ''}
-    ${local ? '<p class="pj-warning">本地文件 · 未验证摘要、证据和结论，请用 CLI 从原项目快照重新生成。</p>' : ''}
+    ${local && !projectSelection.linked ? '<p class="pj-warning">本地文件 · 未验证摘要、证据和结论，请用 CLI 从原项目快照重新生成。</p>' : ''}
     ${pilotOverview(r)}${pilotDomainBar(r)}${pilotFindings(r)}`
 }

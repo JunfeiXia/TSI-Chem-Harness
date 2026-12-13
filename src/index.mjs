@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { contract, review } from './core/review.mjs'
-import { synthetic, scenarios } from './providers/synthetic.mjs'
-
+export { createHarness } from './harness.mjs'
 export { contract, policy, checks, review } from './core/review.mjs'
 export { compareHandoff } from './core/handoff.mjs'
 export { fixture, scenarios } from './providers/synthetic.mjs'
@@ -23,8 +21,8 @@ export { appendRevision, readRevision, listRevisions, compareRevisions, diffDoss
 export { appendProject, readProject, listProjects, projectView, projectRequests, compareProjectSnapshots } from './core/projects.mjs'
 export { projectDemo } from './project.mjs'
 export { readLabHandoff } from './core/projects.mjs'
-export { readPilotReview } from './core/projects.mjs'
-export { impactCaseIds, impactDemo, impactBrief, comparePilotReviews } from './impact.mjs'
+export { readPilotReview, comparePilotReviews, projectReports, auditProjectStore } from './core/projects.mjs'
+export { impactCaseIds, impactDemo, impactBrief } from './impact.mjs'
 export { buildTransferPackage, verifyTransferPackage } from './core/transfer-package.mjs'
 export { pilotCaseIds, pilotScopeKey, pilotDemo, pilotBrief } from './pilot.mjs'
 export { reviewLab, labCaseIds, labDemo, labBrief } from './lab.mjs'
@@ -41,26 +39,6 @@ export { assistedRanking } from './core/assisted-ranking.mjs'
 export { knowledgeLinks, explainLinks } from './core/knowledge-links.mjs'
 export { strategyPlan, runStrategyPilot, compareStrategies } from './core/strategies.mjs'
 export { knowledgeCatalog, searchKnowledge, knowledgeFor } from './core/knowledge.mjs'
-export { openTrial, submitTrial, trialReport } from './core/trial-store.mjs'
+export { openTrial, submitTrial, trialReport } from './trial-store.mjs'
 export { controlTrial } from './core/trial-score.mjs'
 export { assistChange, runHostedAssist, runLiveAssist, validateAssist } from './core/assistant.mjs'
-
-// Adapters are trusted code supplied at composition time, never loaded from tool arguments.
-export function createHarness({ provider = synthetic } = {}) {
-  if (provider?.contract !== contract || typeof provider.load !== 'function' ||
-      ![provider.id, provider.version].every(v => typeof v === 'string' && v.trim())) {
-    throw new TypeError('Incompatible evidence provider')
-  }
-  const read = key => {
-    if (typeof key !== 'string' || !key.trim()) throw new TypeError('Missing dossier key')
-    const bundle = provider.load(key)
-    return { ...review(bundle), source: { id: provider.id, version: provider.version } }
-  }
-  return Object.freeze({
-    read,
-    demo(scenario = 'baseline') {
-      if (provider !== synthetic || !scenarios.includes(scenario)) throw new RangeError('Unknown demo scenario')
-      return { ...read(scenario), scenario }
-    }
-  })
-}

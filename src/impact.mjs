@@ -1,16 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 import { pilotExample, pilotScopeKey } from './pilot.mjs'
 import { reviewDossier } from './intake.mjs'
-import { buildRevision } from './core/revisions.mjs'
-import { exampleTimeline, projectRange } from './core/projects.mjs'
+import { buildRevision } from './core/revision-model.mjs'
+import { exampleTimeline } from './core/project-chain.mjs'
 import { pilotImpact } from './core/pilot-impact.mjs'
 
 export const impactCaseIds = Object.freeze(['IMP1', 'IMP2', 'IMP3', 'IMP4', 'IMP5'])
-
-export function comparePilotReviews(root, id, from, to) {
-  const { left, right } = projectRange(root, id, from, to)
-  return pilotImpact(left, right)
-}
 
 // Continue the public PJ4 timeline. Each proof below is a separate synthetic
 // fixture for one request. There is no provider for automatic renewal.

@@ -22,6 +22,25 @@
 .project .row,.project .cap { flex-wrap:wrap }
 .project h1 { margin:0; font-size:24px; line-height:1.3 }
 .project .scope .hint { margin:5px 0 0 }
+.pj-link,.pj-linked { background:linear-gradient(110deg,#edf9f5,#fff 64%); padding:14px 20px; overflow-wrap:anywhere }
+.pj-link { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px }
+.pj-link p,.pj-linked p { margin-top:4px; color:#45626a; font-size:13px }
+.pj-link details { margin-top:4px }
+.pj-link summary { color:var(--good) }
+.pj-link code { display:block; margin-top:4px }
+.pj-linked { margin-top:20px }
+.pj-linked>.row { justify-content:space-between; flex-wrap:wrap }
+.pj-tabs { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin:12px 0 }
+.pj-tabs button { background:white; border:1px solid var(--line); border-radius:8px; padding:10px; flex-wrap:wrap }
+.pj-tabs button:hover { border-color:var(--good) }
+.pj-tabs button[aria-pressed=true] { background:#006d62; color:white; border-color:#006d62 }
+.pj-tabs b { font-size:12px }
+@media(max-width:720px) {
+  .pj-link,.pj-linked { padding:12px 14px }
+  .pj-tabs { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .pj-tabs button { font-size:13px; padding:7px 4px; gap:4px }
+  .pj-linked { margin-top:12px }
+}
 .pj-upload { text-align:right }
 .pj-upload .row { justify-content:flex-end }
 .pj-upload small { display:block; margin-top:5px }

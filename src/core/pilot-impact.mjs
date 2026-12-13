@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { isDeepStrictEqual as equal } from 'node:util'
-import { affectedSteps } from './revisions.mjs'
+import { affectedSteps } from './revision-model.mjs'
 import { fingerprint } from './transfer.mjs'
 import { requireValue } from './project-fields.mjs'
 

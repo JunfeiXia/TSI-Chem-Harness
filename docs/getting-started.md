@@ -49,7 +49,7 @@ pkg=$(npm pack --silent --ignore-scripts)
 tgz="$PWD/$pkg"
 ```
 
-确认已生成 `tsi-chem-harness-0.1.0-alpha.20.tgz`。如果已有这个包，PowerShell 可改用 `$tgz = (Resolve-Path -LiteralPath './tsi-chem-harness-0.1.0-alpha.20.tgz').Path`，macOS / Linux 使用 `tgz="$PWD/tsi-chem-harness-0.1.0-alpha.20.tgz"`。后续步骤在同一个终端运行。
+确认已生成 `tsi-chem-harness-0.1.0-alpha.21.tgz`。如果已有这个包，PowerShell 可改用 `$tgz = (Resolve-Path -LiteralPath './tsi-chem-harness-0.1.0-alpha.21.tgz').Path`，macOS / Linux 使用 `tgz="$PWD/tsi-chem-harness-0.1.0-alpha.21.tgz"`。后续步骤在同一个终端运行。
 
 ### 2. 安装并检查
 
@@ -94,6 +94,8 @@ dsh --profile web --dump-config | Select-String -SimpleMatch 'tsi-chem-harness'
 要追踪换供应商造成的变化，可调用 `tsi_chem_pilot_impact`，参数为 `{"caseId":"IMP4"}`。对照 [IMP5](http://127.0.0.1:4196/#impact/IMP5) 核对四项补证。按[变更影响与交接包](impact.md)在本地生成项目交接包，并用另行保存的摘要校验。
 
 ## 本机工作台
+
+在[项目视图](http://127.0.0.1:4196/#project/2)选择“关联四份报告”，同时打开同一组项目、小试、中试与影响文件。参见[成组导出步骤](workbench.md)和[项目库完整性检查](acceptance.md)。
 
 在源码目录运行，内置虚构案例无需 DSH、模型密钥、Python 或 ORD。
 

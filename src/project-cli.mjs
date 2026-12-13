@@ -5,13 +5,13 @@ import { readCommandFile } from './core/intake-file.mjs'
 import { journal } from './core/revisions.mjs'
 import {
   appendProject, checkProjectDestination, compareProjectSnapshots, listProjects, projectView, projectRequests,
-  readProject, readLabHandoff, readPilotReview
+  readProject, readLabHandoff, readPilotReview, comparePilotReviews, projectReports, auditProjectStore
 } from './core/projects.mjs'
 import { projectExample } from './project.mjs'
 import { labCaseIds, labDemo, labExample, reviewLab } from './lab.mjs'
 import { renderLabReport } from './workbench/lab-report.mjs'
 import { pilotDemo, pilotExample, pilotScopeKey } from './pilot.mjs'
-import { comparePilotReviews, impactDemo, impactExample } from './impact.mjs'
+import { impactDemo, impactExample } from './impact.mjs'
 import { buildTransferPackage, verifyTransferFile } from './core/transfer-package.mjs'
 import { renderPilotReport } from './workbench/pilot-report.mjs'
 
@@ -23,12 +23,15 @@ function readProjectInput(path) {
     return value
   })
 }
+const reportLimit = 4 * 1024 * 1024
+function reportData(value) {
+  const pretty = json(value)
+  return Buffer.byteLength(pretty) > reportLimit ? JSON.stringify(value) : pretty
+}
 function store(path, value) {
   if (!/\.json$/i.test(path)) throw new Error('请指定新的 JSON 文件')
   checkProjectDestination(path)
-  const pretty = json(value)
-  const body = Buffer.byteLength(pretty) > 4 * 1024 * 1024 ? JSON.stringify(value) : pretty
-  writeFileSync(path, body, { flag: 'wx', mode: 0o600 })
+  writeFileSync(path, reportData(value), { flag: 'wx', mode: 0o600 })
 }
 function handoff(report, output) {
   if (output === undefined) return report
@@ -69,6 +72,24 @@ function impact(report, output) {
   return { projectId, from: before.version, to: after.version, directSteps, downstreamSteps,
     gaps, evidence, digest, authorized, humanEvaluation, simulatedReview }
 }
+function reports(root, id, from, to, output) {
+  checkProjectDestination(output)
+  if (version(to) > 1000) throw new Error('项目视图最多支持1000版')
+  const group = projectReports(root, id, version(from), version(to))
+  const files = Object.entries(group).map(([key, report]) => {
+    const data = reportData(report)
+    if (Buffer.byteLength(data) > reportLimit) throw new Error('单份报告超出工作台大小限制')
+    return [key + '.json', data]
+  })
+  mkdirSync(output, { mode: 0o700 })
+  for (const [name, data] of files) {
+    writeFileSync(join(output, name), data, { flag: 'wx', mode: 0o600 })
+  }
+  const { projectId, before, after, digest, authorized, humanEvaluation, simulatedReview } = group.impact
+  return { projectId, from: before.version, to: after.version, lab: group.lab.snapshot.version, digest,
+    files: files.map(([name]) => name), authorized, humanEvaluation, simulatedReview }
+}
+
 function bundle(root, id, from, to, output) {
   if (!/\.json$/i.test(output)) throw new Error('请指定新的 JSON 文件')
   checkProjectDestination(output)
@@ -108,6 +129,8 @@ function main([mode, ...args]) {
   if (mode === 'impact' && [4, 5].includes(args.length)) {
     return impact(comparePilotReviews(root, id, version(arg), version(last)), args[4])
   }
+  if (mode === 'audit' && args.length === 2) return auditProjectStore(root, id)
+  if (mode === 'reports' && args.length === 5) return reports(...args)
   if (mode === 'bundle' && args.length === 5) return bundle(...args)
   if (mode === 'verify-bundle' && [1, 2].includes(args.length)) return verifyTransferFile(root, id)
   if (mode === 'pilot-demo' && args.length === 1) return demo(root, 'pilot')
@@ -173,6 +196,7 @@ try {
     console.error('project review STORE ID VERSION [OUT.json|OUT.html]')
     console.error('project impact-demo NEW_DIR | impact-case IMP1 [OUT.json] | impact STORE ID FROM TO [OUT.json]')
     console.error('project bundle STORE ID FROM TO OUT.json | verify-bundle PACKAGE.json [EXPECTED_DIGEST]')
+    console.error('project audit STORE ID | reports STORE ID FROM TO NEW_DIR')
   }
   process.exitCode = 2
 }

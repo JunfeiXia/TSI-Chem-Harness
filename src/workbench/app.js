@@ -92,7 +92,8 @@ function render() {
     <nav>${Object.entries(nav).map(([k, v]) => `<button data-act="page/${k}" aria-current="${(['lab','pilot','impact'].includes(state.page) ? 'project' : state.page) === k}">${icon(k)}${v}</button>`).join('')}</nav>
     <div class="row"><small class="local"><i></i>${token ? '本机服务' : '离线版'}</small><button class="dark" data-act="export">${icon('export')}${({ project: '导出项目视图', lab: '导出交接材料', pilot: '导出联审报告', impact: '导出影响报告' })[state.page] ?? '导出报告'}</button></div></div>`
   const extra = state.page === 'routes' ? '' : `<select aria-label="当前路线" id="routeSelect">${report.routes.map(r => `<option value="${r.id}" ${r === route ? 'selected' : ''}>路线 ${r.id} · ${r.name}</option>`).join('')}</select>`
-  byId('main').innerHTML = state.page === 'project' ? `<div class="wrap project">${projectPanel()}</div>` :
+  byId('main').innerHTML = (projectSelection.linked ? linkedBar() : '') + (
+    state.page === 'project' ? `<div class="wrap project">${projectPanel()}</div>` :
     state.page === 'lab' ? `<div class="wrap lab">${labPanel()}</div>` :
     state.page === 'pilot' ? `<div class="wrap pilot">${pilotPanel()}</div>` :
     state.page === 'impact' ? `<div class="wrap impact">${impactPanel()}</div>` :
@@ -108,7 +109,7 @@ function render() {
       <div class="options">${state.page === 'plan' ? supplySwitch() : state.page === 'engineering' ? engineeringScope() : extra + '<span class="simulation">虚构演练</span>' + segment('site', sites, state.site)}</div></div>
       ${['plan', 'engineering'].includes(state.page) ? '' : legacyContext()}
       ${({ routes: home, plan: planning, engineering: engineeringPanel, compliance, library, lineage, schedule })[state.page]()}
-    </div>`
+    </div>`)
   if (state.page === 'trial') benchmarkPage(byId('trial-app'), trial)
   const current = byId('header').querySelector?.('nav [aria-current=true]')
   if (current) current.parentElement.scrollLeft = current.offsetLeft - current.parentElement.clientWidth / 2
@@ -445,10 +446,14 @@ async function act(action) {
         page: ['plan', 'engineering'].includes(state.page) ? state.page : 'routes' })
       break
     case 'page':
-      if (state.page === 'lab') clearLab()
-      if (state.page === 'pilot') clearPilot()
-      if (state.page === 'impact') clearImpact()
-      if (state.page === 'project' && value !== 'project') clearProject()
+      if (projectSelection.linked) {
+        if (!['project','lab','pilot','impact'].includes(value)) clearProjectReports()
+      } else {
+        if (state.page === 'lab') clearLab()
+        if (state.page === 'pilot') clearPilot()
+        if (state.page === 'impact') clearImpact()
+        if (state.page === 'project' && value !== 'project') clearProject()
+      }
       if (state.page === 'versions') clearComparison()
       state.page = value
       if (value === 'library') Object.assign(state, { filter: '', kind: 'all' })
@@ -483,6 +488,7 @@ document.addEventListener('change', event => {
   if (['impact-case','impact-kind'].includes(id)) return impactAction(id.slice(7) + ':' + value)
   if (id === 'lab-case' || id === 'lab-sample' || id === 'lab-step') return labAction(id.slice(4) + ':' + value)
   if (id === 'project-file') return loadProject(event.target.files[0])
+  if (id === 'project-reports') return loadLinkedReports(event.target.files)
   if (id === 'project-base' || id === 'project-version') return projectSelect(id, value)
   if (id === 'batchGroup' || id === 'batchStatus') batchFilter(id, value)
   if (id === 'knowledge-case') knowledgeAction('case:' + value)
@@ -580,18 +586,13 @@ function openBookmark() {
 // A browser may retain a page in its back/forward cache. Drop both local
 // results and in-flight reads before the page can be restored.
 window.addEventListener('pagehide', () => {
-  const views = [[projectSelection, clearProject], [labSelection, clearLab],
-    [pilotSelection, clearPilot], [impactSelection, clearImpact]]
-  if (!views.some(([view]) => view.local || view.pending)) return
-  for (const [, clear] of views) clear()
+  if (![projectSelection, labSelection, pilotSelection, impactSelection].some(view => view.local || view.pending)) return
+  clearProjectReports()
   render()
 })
 window.addEventListener('hashchange', () => {
   if (dialog.open) dialog.close()
-  if (state.page === 'lab') clearLab()
-  if (state.page === 'pilot') clearPilot()
-  if (state.page === 'impact') clearImpact()
-  if (state.page === 'project') clearProject()
+  clearProjectReports()
   clearComparison()
   state.page = 'routes'
   openBookmark()

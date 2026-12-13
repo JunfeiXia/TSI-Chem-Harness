@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { closeSync, mkdirSync, openSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { openTrial, submitTrial, trialReport } from './core/trial-store.mjs'
+import { openTrial, submitTrial, trialReport } from './trial-store.mjs'
 import { controlTrial } from './core/trial-score.mjs'
 import { readCommandFile } from './core/intake-file.mjs'
 import { renderTrialReport } from './workbench/trial-report.mjs'

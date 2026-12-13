@@ -2,7 +2,7 @@
 import { reviewDossier } from '../intake.mjs'
 import { caseReview } from '../batch.mjs'
 import { trialReview } from '../trial.mjs'
-import { diffDossiers } from './revisions.mjs'
+import { diffDossiers } from './revision-model.mjs'
 import { reviewScopes } from './review-scope.mjs'
 import { priorLeads, validateAssist } from './assistant.mjs'
 import { knowledgeCatalog, knowledgeFor } from './knowledge.mjs'

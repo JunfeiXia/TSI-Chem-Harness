@@ -8,6 +8,8 @@ import { fileURLToPath } from 'node:url'
 const cwd = fileURLToPath(new URL('../', import.meta.url))
 process.chdir(cwd)
 const dist = [
+  'docs/acceptance.md', 'src/replay.mjs', 'src/harness.mjs',
+  'src/core/revision-model.mjs', 'src/core/project-chain.mjs', 'src/core/transfer-model.mjs',
   'docs/impact.md', 'src/impact.mjs', 'src/core/pilot-impact.mjs', 'src/core/transfer-package.mjs',
   'src/workbench/impact-ui.js', 'src/workbench/impact.css',
   '.github/README.md', 'docs/getting-started.en.md', 'docs/pilot.md', 'src/pilot.mjs',
@@ -59,7 +61,7 @@ const dist = [
   'src/dsh/evidence.mjs', 'src/rank-cli.mjs', 'src/knowledge-cli.mjs',
   'src/workbench/knowledge-data.mjs', 'src/workbench/knowledge-ui.js', 'src/workbench/knowledge.css',
   'src/trial.mjs', 'src/trial-cli.mjs', 'src/providers/trial.mjs',
-  'src/core/trial-design.mjs', 'src/core/trial-score.mjs', 'src/core/trial-store.mjs',
+  'src/core/trial-design.mjs', 'src/core/trial-score.mjs', 'src/trial-store.mjs',
   'src/workbench/trial-form.mjs', 'src/workbench/trial-report.mjs', 'src/workbench/trial.css',
   'src/assist-cli.mjs', 'src/batch.mjs', 'src/batch-cli.mjs', 'src/providers/challenge.mjs',
   'src/core/assistant.mjs', 'src/core/scorecard.mjs', 'src/core/desk.mjs',
@@ -74,6 +76,8 @@ const dist = [
   'src/dsh/index.mjs', 'src/index.mjs', 'src/providers/synthetic.mjs'
 ]
 const repo = [...dist, '.gitattributes', '.gitignore', '.github/workflows/ci.yml',
+  'scripts/test-automated.mjs', 'scripts/check-architecture.mjs', 'tools/evaluation/storage.mjs',
+  'test/acceptance.test.mjs', 'test/linked-ui.test.mjs',
   'test/impact.test.mjs', 'test/impact-ui.test.mjs',
   'test/pilot.test.mjs', 'test/pilot-ui.test.mjs',
   'test/lab.test.mjs', 'test/lab-ui.test.mjs',

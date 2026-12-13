@@ -1,0 +1,23 @@
+// SPDX-License-Identifier: Apache-2.0
+import { contract, review } from './core/review.mjs'
+import { synthetic, scenarios } from './providers/synthetic.mjs'
+
+// Adapters are trusted code supplied at composition time, never loaded from tool arguments.
+export function createHarness({ provider = synthetic } = {}) {
+  if (provider?.contract !== contract || typeof provider.load !== 'function' ||
+      ![provider.id, provider.version].every(v => typeof v === 'string' && v.trim())) {
+    throw new TypeError('Incompatible evidence provider')
+  }
+  const read = key => {
+    if (typeof key !== 'string' || !key.trim()) throw new TypeError('Missing dossier key')
+    const bundle = provider.load(key)
+    return { ...review(bundle), source: { id: provider.id, version: provider.version } }
+  }
+  return Object.freeze({
+    read,
+    demo(scenario = 'baseline') {
+      if (provider !== synthetic || !scenarios.includes(scenario)) throw new RangeError('Unknown demo scenario')
+      return { ...read(scenario), scenario }
+    }
+  })
+}

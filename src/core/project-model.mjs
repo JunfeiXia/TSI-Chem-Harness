@@ -4,10 +4,9 @@ import { normalizePilot } from './pilot-model.mjs'
 import { types } from 'node:util'
 import { fields, list, positive, requireValue } from './project-fields.mjs'
 import { day, token } from './review.mjs'
-import { journal } from './revisions.mjs'
+import { validId, validHash } from './revision-model.mjs'
 
 export const projectPolicy = input => 'synthetic-project/' + input.contract.split('/')[1]
-const { validId, validHash } = journal
 const stages = ['route', 'lab', 'pilot', 'industrial', 'transfer', 'change']
 const kinds = ['literature', 'experiment', 'equipment', 'material', 'quality', 'compliance', 'process']
 const outcomes = { design: ['hypothesis'], plan: ['planned'], results: ['observed', 'failed', 'inconclusive'] }

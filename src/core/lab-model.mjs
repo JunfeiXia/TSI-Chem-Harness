@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 import { day } from './review.mjs'
 import { types } from 'node:util'
-import { journal } from './revisions.mjs'
+import { validId } from './revision-model.mjs'
 import { fields, list, positive, requireValue } from './project-fields.mjs'
 
-const { validId } = journal
 const operations = ['reaction', 'isolation', 'purification', 'blending', 'finishing']
 const criteria = 'metric method methodVersion basis unit'
 

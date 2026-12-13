@@ -53,6 +53,7 @@ function loadImpact(file) {
 
 function impactAction(action) {
   const [op, key] = action.split(':')
+  if (projectSelection.linked && ['open','reset','case'].includes(op)) return
   const s = impactSelection
   const r = s.local ?? impacts[s.id]
   if (op === 'open') return byId('impact-file').click()
@@ -198,14 +199,14 @@ function impactPanel() {
         <h1>变更影响分析</h1></div>
       <p class="hint">项目 ${esc(r.projectId)}　V${r.before.version} → V${r.after.version}　${r.affectedSteps.length} 道工序受影响</p>
     </div>
-    <div class="pj-upload"><div class="row">
+    ${projectSelection.linked ? '' : `<div class="pj-upload"><div class="row">
       ${local ? '<button class="link" data-act="impact/reset">清除并返回示例</button>'
         : `<select id="impact-case" aria-label="公开变更示例">${options.join('')}</select>`}
       <button class="search" data-act="impact/open">${icon('project', 15)}打开影响报告</button>
       <input hidden id="impact-file" type="file" accept=".json,application/json"></div>
-      <small>${local ? '本地文件' : '公开示例'} · CLI 影响分析 JSON 仅读取，不上传，离页清除</small></div></div>
+      <small>${local ? '本地文件' : '公开示例'} · CLI 影响分析 JSON 仅读取，不上传，离页清除</small></div>`}</div>
     ${error ? `<p role="alert" class="bad">${error}</p>` : ''}
-    ${local ? '<p class="pj-warning">本地文件 · 未验证摘要、证据和结论，请用 CLI 从原项目快照重新生成。</p>' : ''}
+    ${local && !projectSelection.linked ? '<p class="pj-warning">本地文件 · 未验证摘要、证据和结论，请用 CLI 从原项目快照重新生成。</p>' : ''}
     ${r.comparable ? '' : '<p class="pj-warning">两版范围不再可比，分别列出各版检查。旧版缺口不会自动算作已解除。</p>'}
     ${impactPath(r)}${impactDomains(r)}
     <div class="im-grid">${impactChanges(r)}${impactChecks(r)}</div>`

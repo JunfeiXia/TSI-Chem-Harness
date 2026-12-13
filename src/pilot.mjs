@@ -3,9 +3,9 @@ import { demoInput } from './dossier.mjs'
 import { reviewDossier } from './intake.mjs'
 import { labExample } from './lab.mjs'
 import { obligations } from './core/compliance.mjs'
-import { buildRevision } from './core/revisions.mjs'
+import { buildRevision } from './core/revision-model.mjs'
 import { normalizeProject } from './core/project-model.mjs'
-import { exampleTimeline } from './core/projects.mjs'
+import { exampleTimeline } from './core/project-chain.mjs'
 import { pilotScope } from './core/pilot-model.mjs'
 
 export const pilotCaseIds = Object.freeze(['PIL1', 'PIL2', 'PIL3'])

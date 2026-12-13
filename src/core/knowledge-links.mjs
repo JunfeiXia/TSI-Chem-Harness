@@ -4,7 +4,7 @@ import { reviewDossier } from '../intake.mjs'
 import { challengeCases } from '../providers/challenge.mjs'
 import { trialCases } from '../providers/trial.mjs'
 import { knowledgeCatalog, knowledgeFor } from './knowledge.mjs'
-import { diffDossiers } from './revisions.mjs'
+import { diffDossiers } from './revision-model.mjs'
 import { fingerprint } from './transfer.mjs'
 
 const domains = { supply: 'material', balance: 'process', impurity: 'quality', equipment: 'equipment', compliance: 'compliance' }

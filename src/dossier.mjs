@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import example from './providers/dossier-example.json' with { type: 'json' }
 import { reviewDossier } from './intake.mjs'
-import { diffDossiers } from './core/revisions.mjs'
+import { diffDossiers } from './core/revision-model.mjs'
 
 export const revisionIds = Object.freeze(['R1', 'R2', 'R3', 'R4', 'R5'])
 

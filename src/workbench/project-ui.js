@@ -5,7 +5,7 @@ const projectPhases = { design: '设计', plan: '计划', results: '结果' }
 const projectOutcomes = { hypothesis: '假设', planned: '拟执行', observed: '已观察', failed: '失败', inconclusive: '未定' }
 const projectKinds = { literature: '文献', experiment: '试验', equipment: '设备', material: '原料', quality: '质量', compliance: '合规', process: '工艺' }
 const projectReasons = { withdrawn: '已撤回', out_of_window: '不在有效期内', use_not_allowed: '用途不符' }
-const projectSelection = { local: null, current: null, base: null, error: '', pending: null }
+const projectSelection = { local: null, current: null, base: null, error: '', pending: null, linked: false }
 
 // Only inspect the view envelope and fields needed for local display. The CLI
 // verifies original records and hashes. This reader has no project store access.
@@ -69,11 +69,136 @@ function isProjectView(view) {
 }
 
 function clearProject() {
-  Object.assign(projectSelection, { local: null, current: null, base: null, error: '', pending: null })
+  Object.assign(projectSelection, { local: null, current: null, base: null, error: '', pending: null, linked: false })
+}
+
+// The project view omits raw records. It can anchor references in this set
+// but cannot authenticate a project history or replace CLI replay.
+function reportsCorrespond(view, lab, pilot, impact) {
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+  const snapshot = ref => {
+    const s = ref && view.snapshots[ref.version - 1]
+    return s && s.hash === ref.hash ? s : null
+  }
+  const matches = (s, report) => s && report.projectId === view.projectId &&
+    s.engine === report.engine && same(s.project, report.project) && same(s.request, report.request)
+  const labVersion = snapshot(lab.snapshot)
+  const pilotVersion = snapshot(pilot.snapshot)
+  if (!matches(labVersion, lab) || !matches(pilotVersion, pilot) ||
+      !['activities', 'sources', 'gaps'].every(k => same(labVersion[k], lab[k])) ||
+      pilotVersion.dossierStatus !== pilot.dossier.status) return false
+  const handoff = pilot.lab
+  if (snapshot(handoff) !== labVersion || handoff.digest !== lab.digest || handoff.requestId !== lab.request.id ||
+      handoff.site !== lab.request.site || handoff.line !== lab.request.line ||
+      !same(handoff.comparison, lab.comparison) ||
+      !['outputStep','material','pending'].every(k => same(handoff[k], lab.handoff[k]))) return false
+  const endpoint = side => {
+    const s = snapshot(side), source = snapshot(side.lab)
+    return s?.policy === 'synthetic-project/3' && s.request?.stage === 'pilot' &&
+      source?.policy === 'synthetic-project/2' && source.request?.stage === 'lab' && source.version < s.version &&
+      s.request.id === side.requestId && s.request.site === side.site && s.request.line === side.line &&
+      same(s.request.dossier, side.dossier)
+  }
+  const { before, after } = impact
+  if (impact.projectId !== view.projectId || !endpoint(before) || !endpoint(after) ||
+      snapshot(after) !== pilotVersion || snapshot(after.lab) !== labVersion ||
+      after.digest !== pilot.digest || after.status !== pilot.status || !same(after.domains, pilot.domains)) return false
+  const current = new Map(pilot.findings.map(f => [f.id, f]))
+  for (const { after: f } of impact.checks) {
+    if (f && (!same(current.get(f.id), f) || !current.delete(f.id))) return false
+  }
+  return !current.size && pilot.findings.length === impact.checks.filter(c => c.after).length
+}
+
+async function reportDigestMatches(report) {
+  // The CLI appends the snapshot envelope after hashing the serialized body.
+  const { digest, snapshot, ...body } = report
+  const bytes = new TextEncoder().encode(JSON.stringify(body))
+  const result = await globalThis.crypto.subtle.digest('SHA-256', bytes)
+  return [...new Uint8Array(result)].map(n => n.toString(16).padStart(2, '0')).join('') === digest
+}
+
+async function loadLinkedReports(files) {
+  if (!files?.length || state.page !== 'project' || projectSelection.linked) return
+  const pending = projectSelection.pending = Symbol()
+  const formats = new Map([
+    ['tsi.project-view/1', ['project', isProjectView]], ['tsi.lab-handoff/1', ['lab', isLabReport]],
+    ['tsi.pilot-review/1', ['pilot', isPilotReport]], ['tsi.pilot-impact/1', ['impact', isImpactReport]]
+  ])
+  const records = {}
+  let problem = '请同时选择项目视图、小试交接、中试联审、变更影响四份 JSON，每份不超过 4 MiB。'
+  try {
+    if (files.length !== 4 || Array.from(files).some(f => !f.size || f.size > 4 * 1024 * 1024)) throw new Error()
+    for (const file of Array.from(files)) {
+      problem = '文件无法读取或格式重复。请使用 reports 命令一次导出的四份 JSON。'
+      const bytes = await file.arrayBuffer()
+      if (projectSelection.pending !== pending) return
+      const data = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
+      const [key, validate] = formats.get(data?.contract) ?? []
+      if (!key || records[key] || !validate(data)) throw new Error()
+      records[key] = data
+    }
+    const { project, lab, pilot, impact } = records
+    problem = '项目、版本或交接引用不一致。请核对影响报告的目标版本和该版联审所引的小试快照。'
+    if (!reportsCorrespond(project, lab, pilot, impact)) throw new Error()
+    problem = '浏览器不支持本地摘要核对。请使用本机工作台或单独打开各份报告。'
+    if (!globalThis.crypto?.subtle) throw new Error()
+    problem = '报告正文与摘要不符。请从原项目库重新导出未经编辑的 JSON。'
+    const checks = await Promise.all([lab, pilot, impact].map(reportDigestMatches))
+    if (projectSelection.pending !== pending) return
+    if (!checks.every(Boolean)) throw new Error()
+    clearProjectReports()
+    Object.assign(projectSelection, { linked: true, local: project,
+      current: impact.after.version - 1, base: impact.before.version - 1 })
+    labSelection.local = lab
+    pilotSelection.local = pilot
+    impactSelection.local = impact
+  } catch {
+    if (projectSelection.pending !== pending) return
+    projectSelection.pending = null
+    projectSelection.error = '关联失败，仍显示原视图。' + problem
+  }
+  render()
+}
+
+function clearProjectReports() {
+  clearProject()
+  clearLab()
+  clearPilot()
+  clearImpact()
+}
+
+function linkedGuide(s, prev) {
+  const pilotPair = [prev, s].every(item => item?.policy === 'synthetic-project/3')
+  const pair = pilotPair ? esc(s.projectId) + ' ' + prev.version + ' ' + s.version : 'PROJECT_ID FROM TO'
+  return `<section class="panel pj-link">
+    <div><b>按版本关联四份报告</b>
+      <p>选择同一次导出的项目视图、小试交接、中试联审和变更影响 JSON。每份最多 4 MiB。</p>
+      <details><summary>如何导出</summary>
+        <p>将 STORE 换成项目库路径，NEW_DIR 换成新目录。${pilotPair ? '已填入当前基准和目标版本。' :
+          '填写项目编号和由早到晚的两个中试版本号。'}联审取目标版，小试取该版引用的快照。</p>
+        <code>npm run project -- reports STORE ${pair} NEW_DIR</code>
+      </details></div>
+    <button class="search" data-act="project/link">${icon('versions', 15)}关联四份报告</button>
+    <input hidden multiple type="file" accept=".json,application/json" id="project-reports">
+  </section>`
+}
+
+function linkedBar() {
+  const { before, after, projectId } = impactSelection.local
+  const tabs = { project: ['项目视图', 'V' + after.version], lab: ['小试交接', 'V' + after.lab.version],
+    pilot: ['中试联审', 'V' + after.version], impact: ['变更影响', 'V' + before.version + ' → V' + after.version] }
+  return `<div class="wrap"><section class="panel pj-linked">
+    <div class="row"><strong>${esc(projectId)} · 本地关联</strong>
+      <button class="link" data-act="project/unlink">${icon('close', 14)}清除整组</button></div>
+    <div class="pj-tabs">${Object.entries(tabs).map(([key, [name, version]]) =>
+      `<button data-act="page/${key}" aria-pressed="${state.page === key}">${name}<b>${version}</b></button>`).join('')}</div>
+    <p>三份报告正文摘要与版本引用一致。未验证项目视图、外层快照和原始记录。只读、不上传，离开研发项目清除整组。</p>
+  </section></div>`
 }
 
 async function loadProject(file) {
-  if (!file || state.page !== 'project') return
+  if (!file || state.page !== 'project' || projectSelection.linked) return
   const pending = projectSelection.pending = Symbol()
   let result
   try {
@@ -93,6 +218,13 @@ async function loadProject(file) {
 }
 
 function projectAction(action) {
+  if (action === 'unlink') {
+    clearProjectReports()
+    state.page = 'project'
+    return render()
+  }
+  if (projectSelection.linked && action !== 'export') return
+  if (action === 'link') return byId('project-reports').click()
   if (action === 'open') return byId('project-file').click()
   if (action === 'reset') { clearProject(); render() }
   if (action === 'export') {
@@ -102,6 +234,7 @@ function projectAction(action) {
 }
 
 function projectSelect(id, value) {
+  if (projectSelection.linked) return
   const { snapshots } = projectSelection.local ?? project
   const index = Number(value)
   if (!Number.isInteger(index) || !snapshots[index]) return
@@ -173,7 +306,7 @@ function projectDiff(before, after) {
   for (const g of current) if (!old.has(g)) row('来源问题', null, g)
   if (!changes.length && !lab && !pilot) return hint('项目、请求、活动和来源相同。')
   const more = lab || pilot ? hint(`摘要不含${pilot ? '中试联审' : '小试'}明细。核对两版请运行 <code>npm run project -- diff STORE ${esc(after.projectId)} ${before.version} ${after.version}</code>`) : ''
-  const impact = [before, after].every(s => s.policy === 'synthetic-project/3') ?
+  const impact = !projectSelection.linked && [before, after].every(s => s.policy === 'synthetic-project/3') ?
     hint(`从「中试工程联审 → 变更影响分析」打开以下命令导出的报告。<br>
       <code>npm run project -- impact STORE ${esc(after.projectId)} ${before.version} ${after.version} impact.json</code>`) : ''
   return `<div class="pj-diff">${changes.join('')}</div>` + more + impact +
@@ -207,7 +340,7 @@ function projectSources(s) {
 }
 
 function projectPanel() {
-  const { local, current, base, error } = projectSelection
+  const { local, current, base, error, linked } = projectSelection
   const { snapshots } = local ?? project
   const index = current ?? snapshots.length - 1
   const s = snapshots[index], prev = snapshots[base ?? index - 1]
@@ -227,18 +360,19 @@ function projectPanel() {
   return `<div class="scope"><div><div class="row"><span class="tag">${esc(p.id)}</span>
     <h1>${esc(p.name)}</h1><span class="count">${fields.项目状态}</span></div>
     <p class="hint">主体 ${esc(p.owner)}　产品 ${esc(p.product)}　用途 ${esc(p.purpose)}</p></div>
-    <div class="pj-upload"><div class="row">
+    ${linked ? '' : `<div class="pj-upload"><div class="row">
       ${local ? '<button class="link" data-act="project/reset">清除并返回示例</button>' : ''}
       <button class="search" data-act="page/lab">${icon('lineage', 15)}小试比较与交接</button>
       <button class="search" data-act="page/pilot">${icon('engineering', 15)}中试工程联审</button>
       <button class="search" data-act="project/open">${icon('project', 15)}打开项目视图</button>
       <input hidden id="project-file" type="file" accept=".json,application/json"></div>
-      <small>CLI 导出的 JSON · 仅在本页读取，离页清除</small></div></div>
+      <small>CLI 导出的 JSON · 仅在本页读取，离页清除</small></div>`}</div>
     ${error ? `<p role="alert" class="bad">${error}</p>` : ''}
-    ${local ? '<p class="pj-warning">本地文件 · 未验证摘要和原始记录，请用 CLI 回查项目库。</p>' : ''}
+    ${local && !linked ? '<p class="pj-warning">本地文件 · 未验证摘要和原始记录，请用 CLI 回查项目库。</p>' : ''}
+    ${linked ? '' : linkedGuide(s, prev)}
     <section class="panel"><div class="cap"><div class="row">
       <label for="project-version">${local ? '本地' : '示例'}快照</label>
-      <select id="project-version">${options(snapshots, s)}</select>
+      <select id="project-version" ${linked ? 'disabled' : ''}>${options(snapshots, s)}</select>
       <h2>${r ? projectStages[r.stage] + '请求' : '项目管理'}</h2></div>
       <div class="row">${r?.dossier ? `<span>档案 ${esc(fields.档案)}</span>${badge(s.dossierStatus)}` : '<small>无关联档案</small>'}</div>
     </div>${details}
@@ -246,7 +380,7 @@ function projectPanel() {
       <p>用项目库路径替换 STORE，运行下方命令，再从「小试比较与交接」打开生成的 JSON。</p>
       <code>npm run project -- handoff STORE ${esc(p.id)} ${s.version} handoff.json</code>
     </div>` : ''}
-    ${s.policy === 'synthetic-project/3' && r?.stage === 'pilot' ? `<div class="pj-audit">
+    ${!linked && s.policy === 'synthetic-project/3' && r?.stage === 'pilot' ? `<div class="pj-audit">
       <p>用项目库路径替换 STORE，运行下方命令，再从「中试工程联审」打开生成的 JSON。</p>
       <code>npm run project -- review STORE ${esc(p.id)} ${s.version} pilot.json</code>
     </div>` : ''}
@@ -258,7 +392,7 @@ function projectPanel() {
       <section class="panel">${cap('研发活动', `<span class="count">${s.activities.length} 条</span>`)}${projectActivities(s)}</section>
       <section class="panel">${cap('来源与用途', `<span class="${s.gaps.length ? 'pending' : 'count'}">${s.gaps.length} 项来源问题</span>`)}${projectSources(s)}</section>
       <section class="panel">${cap('快照对照', prev ? `<div class="row">
-        <select aria-label="基准快照" id="project-base">${options(snapshots.slice(0, index), prev)}</select>${icon('arrow', 14)} V${s.version}</div>` : '')}
+        <select aria-label="基准快照" id="project-base" ${linked ? 'disabled' : ''}>${options(snapshots.slice(0, index), prev)}</select>${icon('arrow', 14)} V${s.version}</div>` : '')}
         ${prev ? projectDiff(prev, s) : hint('首版快照，没有更早的版本。')}</section>
     </div>`
 }
