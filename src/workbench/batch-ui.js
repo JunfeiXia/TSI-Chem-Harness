@@ -88,6 +88,7 @@ function batchDetail() {
     <div class="brief"><div class="brief-summary"><div class="row"><strong>评审辅助</strong><small>${source}</small></div>
       <p>${esc(value.summary)}</p><p>${esc(value.impact)}</p>
       <div class="row"><button class="link" data-act="batch/change">字段变化 ${icon('next',14)}</button>
+      <button class="link" data-act="kb/case:${id}">证据排序 ${icon('next',14)}</button>
       <button class="link" data-act="batch/compare">核对预期 ${icon('next',14)}</button>
       <button class="link" data-act="batch/assist">${waitingFor===id?'查询中…':'DeepSeek 辅助'}</button></div></div>
     <h3>待核依据 · ${value.gaps.length}</h3>${gaps || hint('当前检查均已覆盖，仍需复审受影响的岗位任务。')}

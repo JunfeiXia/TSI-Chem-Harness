@@ -9,8 +9,10 @@ import { changeSummary } from '../src/change.mjs'
 import { challengeIds } from '../src/batch.mjs'
 import { trialIds } from '../src/trial.mjs'
 import { assistChange } from '../src/core/assistant.mjs'
+import { fingerprint } from '../src/core/transfer.mjs'
 import {
   compareDemoRevisions, compareRoutes, lineageDemo, scaleupDemo, reviewEngineering, reviewPlan, loadPrecedents,
+  knowledgeCatalog, rankEvidence, searchKnowledge,
 } from '../src/index.mjs'
 
 const scenarios = ['baseline', 'transfer', 'conflict', 'unknown']
@@ -19,7 +21,8 @@ const lineageCases = ['baseline', 'overdraw', 'merge-mismatch', 'recycle-gap', '
   'resource-clash', 'transfer', 'combined']
 const demoNames = ['tsi_chem_review_demo', 'tsi_chem_review_scaleup', 'tsi_chem_review_lineage',
   'tsi_chem_compare_routes', 'tsi_chem_plan_routes', 'tsi_chem_review_engineering', 'tsi_chem_verify_dossier',
-  'tsi_chem_compare_revisions', 'tsi_chem_review_change', 'tsi_chem_assist_change']
+  'tsi_chem_compare_revisions', 'tsi_chem_review_change', 'tsi_chem_assist_change',
+  'tsi_chem_rank_evidence', 'tsi_chem_search_knowledge']
 const active = { signal: new AbortController().signal }
 
 function mount(summaryPath) {
@@ -322,6 +325,99 @@ test('assistant serves only grounded local briefs for the frozen public challeng
     await assert.rejects(tool.execute(invalid, active), /Expected one public/)
   }
   await assert.rejects(tool.execute({ caseId: 'K001' }, { signal: AbortSignal.abort() }), { name: 'AbortError' })
+})
+
+test('evidence ranking exposes five public leads and the full local report digest for each K and T case', async t => {
+  const network = t.mock.method(globalThis, 'fetch', () => assert.fail('unexpected network'))
+  const tool = registeredTool(10)
+  const ids = [...challengeIds(), ...trialIds()]
+  const catalog = knowledgeCatalog()
+  const cards = new Set(catalog.cards.map(c => c.id))
+  assert.deepEqual(tool.parameters.required, ['caseId'])
+  assert.deepEqual(tool.parameters.properties.caseId.enum, ids)
+  assert.equal(tool.parameters.additionalProperties, false)
+  const schema = tool.output.schema
+  assert.equal(schema.additionalProperties, false)
+  assert.equal(schema.properties.top.items.additionalProperties, false)
+  for (const caseId of ids) {
+    const args = Object.freeze({ caseId })
+    const result = await tool.execute(args, active)
+    const { digest, ...report } = rankEvidence(caseId)
+    assert.equal(digest, fingerprint(report))
+    assert.deepEqual(result, {
+      synthetic: true, authorized: false, caseId, status: report.status, blocks: report.blocks,
+      unresolved: report.unresolved, digest, knowledgeDigest: catalog.digest,
+      top: report.ranked.slice(0, 5).map(({ ref, table, kind, score, reasons, direct, cards }) =>
+        ({ ref, table, kind, score, reasons, direct, cards }))
+    })
+    assert.deepEqual(Object.keys(result).sort(), schema.required.toSorted())
+    assert.equal(result.top.length, 5)
+    for (const row of result.top) {
+      assert.deepEqual(Object.keys(row).sort(), schema.properties.top.items.required.toSorted())
+      assert.ok(row.cards.every(id => cards.has(id)))
+    }
+    assert.deepEqual(JSON.parse(tool.output.render(args, result)[0].text), result)
+    assert.doesNotMatch(JSON.stringify(result), /"expected"|"tables"|"reviewer"|"opinion"|"prompt"|"checks"/)
+  }
+  assert.equal(network.mock.callCount(), 0)
+})
+
+test('knowledge lookup returns bounded local card summaries with a reproducible catalog digest', async t => {
+  const network = t.mock.method(globalThis, 'fetch', () => assert.fail('unexpected network'))
+  const tool = registeredTool(11)
+  const domains = ['all', 'process', 'equipment', 'material', 'quality', 'compliance']
+  assert.deepEqual(tool.parameters.properties.domain.enum, domains)
+  assert.deepEqual(tool.parameters.required, ['domain', 'query'])
+  assert.equal(tool.parameters.additionalProperties, false)
+  const schema = tool.output.schema
+  assert.equal(schema.additionalProperties, false)
+  assert.equal(schema.properties.matches.items.additionalProperties, false)
+  const { digest, ...catalog } = knowledgeCatalog()
+  assert.equal(digest, fingerprint(catalog))
+  for (const [domain, query] of [...domains.map(d => [d, '']), ['all', '检验过期'], ['equipment', 'inspection expiry'],
+    ['quality', 'EQ-05'], ['all', '../secret'], ['all', 'x'.repeat(120)], ...catalog.cards.map(c => ['all', c.id])]) {
+    const args = Object.freeze({ domain, query })
+    const result = await tool.execute(args, active)
+    const hits = searchKnowledge({ query, domain: domain === 'all' ? '' : domain, limit: 5 })
+    assert.deepEqual(result, {
+      synthetic: true, authorized: false, version: catalog.version, knowledgeDigest: digest,
+      matches: hits.map(({ id, domain, title, summary, steps, limits, source, tables }) =>
+        ({ id, domain, title, summary, steps, limits, source, tables }))
+    })
+    assert.deepEqual(Object.keys(result).sort(), schema.required.toSorted())
+    assert.ok(result.matches.length <= 5)
+    for (const row of result.matches) {
+      assert.deepEqual(Object.keys(row).sort(), schema.properties.matches.items.required.toSorted())
+    }
+    assert.deepEqual(JSON.parse(tool.output.render(args, result)[0].text), result)
+    if (query === '../secret' || query === 'EQ-05' && domain === 'quality') assert.deepEqual(result.matches, [])
+    if (!query) assert.equal(result.matches.length, 5)
+  }
+  assert.equal(network.mock.callCount(), 0)
+})
+
+test('evidence tools reject uploads, overrides and invalid inputs without dispatching caller code', async () => {
+  const rank = registeredTool(10)
+  const search = registeredTool(11)
+  const trap = () => assert.fail('executed caller code')
+  for (const [tool, valid] of [[rank, { caseId: 'T001' }], [search, { domain: 'all', query: 'EQ-01' }]]) {
+    const first = Object.keys(valid)[0]
+    for (const args of [null, [], {}, 'secret', Object.create(valid), new Proxy(valid, { ownKeys: trap }),
+      Object.defineProperty({ ...valid }, first, { get: trap }),
+      Object.defineProperty({ ...valid }, first, { enumerable: false }), { ...valid, [Symbol('secret')]: true },
+      ...['tables', 'path', 'url', 'prompt', 'live', 'expected', 'reviewer', 'authorized', 'limit']
+        .map(key => ({ ...valid, [key]: 'secret' }))]) {
+      await assert.rejects(tool.execute(args, active), { name: 'TypeError', message: 'Invalid public evidence query' })
+    }
+    await assert.rejects(tool.execute(valid, { signal: AbortSignal.abort() }), { name: 'AbortError' })
+  }
+  for (const caseId of ['K000', 'K073', 'T000', 'T055', 't001', '../secret', ['T001'], null]) {
+    await assert.rejects(rank.execute({ caseId }, active), /^(RangeError: Unknown public (exercise|trial)|TypeError: Invalid public evidence query)$/)
+  }
+  for (const args of [{ domain: 'secret', query: 'EQ-02' }, { domain: 'all', query: 'x'.repeat(121) },
+    { domain: 'all', query: ['secret'] }, { domain: 'all' }, { query: 'QA-01' }]) {
+    await assert.rejects(search.execute(args, active), error => error instanceof TypeError && !error.message.includes('secret'))
+  }
 })
 
 test('six change scenarios expose review summaries only, including dispute and closure', async () => {

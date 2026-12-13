@@ -1,0 +1,41 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+@media(min-width:961px) {
+  nav { gap:clamp(4px, 0.65vw, 12px) }
+  nav button { padding-inline:0; gap:3px }
+}
+@media(min-width:961px) and (max-width:1130px) {
+  nav { gap:4px }
+  nav button { font-size:12px }
+  .bar .local { display:none }
+}
+.kb { padding-bottom:20px; overflow-wrap:anywhere }
+.kb-tools,.kb-links { display:flex; flex-wrap:wrap; align-items:center; gap:10px 18px; margin-bottom:18px }
+.kb-tools input { flex:1 1 225px; max-width:420px }
+.kb-grid { display:grid; grid-template-columns:minmax(285px,32%) 1fr; gap:18px; align-items:start }
+.kb-scroll { position:relative; overflow-y:auto; max-height:min(68vh,710px); overscroll-behavior:contain }
+.kb-scroll button { width:100%; padding:14px 20px; text-align:left; border-bottom:1px solid #eaf0f1 }
+.kb-scroll button:hover { background:#f7fafb }
+.kb-scroll button[aria-pressed=true] { color:var(--good); background:#edf9f5; box-shadow:inset 3px 0 var(--good) }
+.kb-scroll span { margin-right:auto; font-weight:600 }
+.kb-scroll small { display:block; font-weight:400; font-size:12px; white-space:nowrap }
+.kb-num { display:grid; place-items:center; background:var(--bg); font-size:12px; width:28px; height:28px; border-radius:7px }
+.kb-scroll button:nth-child(-n+3) .kb-num { color:white; background:var(--good) }
+.kb-detail { padding:23px 26px }
+.kb-detail h2 { margin:6px 0 14px; font-size:21px }
+.kb-detail h3,.kb-detail details { margin:20px 0 8px }
+.kb-detail summary { color:var(--good) }
+.kb-insight { background:#f3f8f9; padding:12px 16px 12px 34px; border-radius:10px; line-height:1.9 }
+.kb-links { gap:7px }
+.kb-links button { padding:6px 9px; text-align:left; background:var(--soft); color:#00685b; font-size:13px; border-radius:6px }
+.kb-field { display:grid; grid-template-columns:1.1fr 1fr 1fr; gap:10px; padding:8px; border-bottom:1px solid var(--line); font-size:13px }
+.kb-field code { white-space:pre-wrap }
+.kb-diff { background:#fff7e7; color:#835112 }
+@media(max-width:760px) {
+  .kb-grid { grid-template-columns:100%; gap:12px }
+  .kb-scroll { max-height:208px }
+  .kb-scroll button { padding:9px 13px }
+  .kb-detail { padding:16px }
+  .kb-tools { gap:8px }
+  .kb-tools input { max-width:100% }
+  .kb-field { padding-inline:2px; gap:6px; font-size:12px }
+}

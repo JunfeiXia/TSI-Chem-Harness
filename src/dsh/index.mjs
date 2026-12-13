@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { trialIds } from '../trial.mjs'
+import { registerEvidence } from './evidence.mjs'
 import { createHash } from 'node:crypto'
 import { closeSync, constants, fstatSync, lstatSync, openSync, readSync } from 'node:fs'
 import { isAbsolute } from 'node:path'
@@ -510,5 +511,6 @@ export function apply(ctx) {
   registerRevisions(ctx)
   registerChange(ctx)
   registerAssist(ctx)
+  registerEvidence(ctx)
   registerSummary(ctx, process.env.TSI_ORD_SUMMARY)
 }

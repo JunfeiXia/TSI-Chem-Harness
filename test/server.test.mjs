@@ -6,7 +6,9 @@ import { request } from 'node:http'
 import { isAbsolute } from 'node:path'
 import { PassThrough } from 'node:stream'
 import test from 'node:test'
-import { assistChange } from '../src/core/assistant.mjs'
+import { assistChange, runHostedAssist } from '../src/core/assistant.mjs'
+import { knowledgeCatalog } from '../src/core/knowledge.mjs'
+import { rankEvidence } from '../src/core/ranking.mjs'
 import { demoDesk } from '../src/workbench/page.mjs'
 import { createWorkbenchServer } from '../src/workbench/server.mjs'
 
@@ -39,15 +41,19 @@ async function open(t, indexPath = '', adapter) {
   const post = (body, overrides) => call('POST', '/api/match', { ...headers, ...overrides }, body)
   const browse = (args, overrides) => call('POST', '/api/precedents', { ...headers, ...overrides }, JSON.stringify(args))
   const assist = (body, overrides) => call('POST', '/api/assist', { ...headers, ...overrides }, body)
-  return { call, post, token, browse, assist, liveAssist: page.text.includes('"liveAssist":true') }
+  const rank = (body, overrides) => call('POST', '/api/rank', { ...headers, ...overrides }, body)
+  return { call, post, token, browse, assist, rank, liveAssist: page.text.includes('"liveAssist":true') }
 }
 
 test('online assistance is disabled by default and the isolated desk has no token or online actions', async t => {
-  const { call, token, assist, liveAssist } = await open(t)
+  const { call, token, assist, rank, liveAssist } = await open(t)
   assert.equal(liveAssist, false)
   const disabled = await assist('"K001"')
   assert.equal(disabled.status, 404)
   assert.deepEqual(JSON.parse(disabled.text), { error: 'not_found' })
+  const disabledRank = await rank('"T001"')
+  assert.equal(disabledRank.status, 404)
+  assert.deepEqual(JSON.parse(disabledRank.text), { error: 'not_found' })
   const desk = await call('GET', '/desk')
   assert.equal(desk.status, 200)
   assert.equal(desk.text, demoDesk())
@@ -55,7 +61,7 @@ test('online assistance is disabled by default and the isolated desk has no toke
   assert.equal(desk.headers['cache-control'], 'no-store')
   assert.match(desk.headers['content-security-policy'], /frame-ancestors 'none'/)
   assert.match(desk.text, /connect-src 'none'/)
-  assert.doesNotMatch(desk.text, /tsi-token|\/api\/assist/)
+  assert.doesNotMatch(desk.text, /tsi-token|\/api\/(assist|rank)/)
   assert.ok(!desk.text.includes(token))
   assert.equal((await call('GET', '/desk', { host: 'example.invalid' })).status, 403)
   assert.equal((await call('GET', '/desk?path=private')).status, 404)
@@ -121,6 +127,91 @@ test('concurrent assist calls hold slots, failures count against quota and never
   assert.equal((await assist('"K004"')).status, 200)
   assert.equal((await assist('"K005"')).status, 429)
   assert.equal(calls, 4)
+})
+
+test('opt-in ranking authenticates requests and shares four model attempts with assistance', async t => {
+  const network = t.mock.method(globalThis, 'fetch', () => assert.fail('unexpected network'))
+  const hosted = await runHostedAssist('T054', async ([system]) => ({
+    role: 'assistant', content: system.content.split('\n').at(-1)
+  }))
+  assert.equal(hosted.source, 'model')
+  const adapter = t.mock.fn(async id => id === hosted.caseId ? hosted : assistChange(id))
+  const { call, rank, assist, liveAssist } = await open(t, '', adapter)
+  assert.equal(liveAssist, true)
+  assert.equal((await call('GET', '/api/rank')).status, 404)
+  assert.equal((await call('POST', '/api/rank?caseId=T001')).status, 404)
+  assert.equal((await call('POST', '/api/rank')).status, 403)
+  for (const headers of [{ origin: 'null' }, { origin: 'http://127.0.0.1:1' }, { host: 'example.invalid' },
+    { 'x-tsi-token': '' }, { 'x-tsi-token': '0'.repeat(64) }]) {
+    assert.equal((await rank('"T001"', headers)).status, 403)
+  }
+  assert.equal((await rank('"T001"', { 'content-type': 'text/plain' })).status, 415)
+  assert.equal((await rank('x'.repeat(2049))).status, 413)
+  assert.equal((await assist('"T001"')).status, 400)
+  for (const body of ['T001', '"T000"', '"T055"', '"K073"', '"t001"', '"../secret"', '["K001"]',
+    '{"caseId":"T001"}', '{"caseId":"K001","tables":{}}', '{"path":"secret"}', '{"prompt":"secret"}',
+    '"K001" "T001"', Buffer.from([0xff])]) {
+    const invalid = await rank(body)
+    assert.equal(invalid.status, 400)
+    assert.deepEqual(JSON.parse(invalid.text), { error: 'invalid_request' })
+  }
+  assert.equal(adapter.mock.callCount(), 0)
+  const { digest } = knowledgeCatalog()
+  for (const id of ['T001', 'K072', 'T054']) {
+    const response = await rank(JSON.stringify(id))
+    assert.equal(response.status, 200)
+    assert.equal(response.headers['cache-control'], 'no-store')
+    const result = JSON.parse(response.text)
+    const brief = id === hosted.caseId ? hosted : assistChange(id)
+    assert.deepEqual(result, rankEvidence(id, brief))
+    assert.equal(result.assistDigest, brief.digest)
+    assert.equal(result.source, brief.source)
+    assert.equal(result.knowledgeDigest, digest)
+    assert.equal(result.authorized, false)
+    assert.doesNotMatch(response.text, /"tables"|"reviewer"|"expected"|"prompt"|"opinion"/)
+  }
+  assert.equal((await assist('"K001"')).status, 200)
+  await call('GET', '/')
+  for (const denied of [await rank('"K002"'), await assist('"K002"')]) {
+    assert.equal(denied.status, 429)
+    assert.deepEqual(JSON.parse(denied.text), { error: 'limit' })
+  }
+  assert.deepEqual(adapter.mock.calls.map(c => c.arguments), [['T001'], ['K072'], ['T054'], ['K001']])
+  assert.equal(network.mock.callCount(), 0)
+})
+
+test('ranking shares active slots, counts rejected adapter replies and preserves a verified fallback', async t => {
+  const ready = Promise.withResolvers()
+  const release = Promise.withResolvers()
+  const fallback = await runHostedAssist('T004', async () => { throw Error('private provider diagnostic') })
+  let count = 0
+  const { rank, assist } = await open(t, '', async id => {
+    if (++count === 2) ready.resolve()
+    if (count <= 2) await release.promise
+    if (id === 'T002') return assistChange('K002')
+    if (id === 'T003') return { ...assistChange(id), summary: 'private diagnostic' }
+    return id === 'T004' ? fallback : assistChange(id)
+  })
+  const pending = [assist('"K001"'), rank('"T002"')]
+  await ready.promise
+  const busy = await rank('"T003"').finally(() => release.resolve())
+  assert.equal(busy.status, 429)
+  assert.deepEqual(JSON.parse(busy.text), { error: 'busy' })
+  const [ok, mismatch] = await Promise.all(pending)
+  assert.equal(ok.status, 200)
+  for (const failed of [mismatch, await rank('"T003"')]) {
+    assert.equal(failed.status, 503)
+    assert.deepEqual(JSON.parse(failed.text), { error: 'engine_unavailable' })
+  }
+  const response = await rank('"T004"')
+  assert.equal(response.status, 200)
+  const result = JSON.parse(response.text)
+  assert.deepEqual(result, rankEvidence('T004', fallback))
+  assert.equal(result.source, 'fallback')
+  assert.equal(result.failure, 'unavailable')
+  assert.doesNotMatch(response.text, /private|diagnostic/)
+  assert.equal((await assist('"K005"')).status, 429)
+  assert.equal(count, 4)
 })
 
 test('public record queries cannot select files, run Python, or bypass request checks', async t => {

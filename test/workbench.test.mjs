@@ -9,6 +9,7 @@ import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { Script } from 'node:vm'
 import { compareRoutes, targetIds, routeModes, routeSites } from '../src/index.mjs'
+import { caseReview, challengeIds, knowledgeCatalog, rankEvidence, trialIds, trialReview } from '../src/index.mjs'
 import { buildPage } from '../src/workbench/page.mjs'
 
 test('the standalone document is self-contained and independent of a server instance', () => {
@@ -47,14 +48,39 @@ test('every selectable view reproduces core scores, source records and digest', 
   }
 })
 
+test('offline evidence and cards reproduce only the public cases, including removed records', () => {
+  const json = buildPage().match(/id="data">([\s\S]*?)<\/script>/)[1]
+  const { knowledge: { examples, ...cards }, liveAssist } = JSON.parse(json)
+  assert.equal(liveAssist, false)
+  assert.deepEqual(cards, knowledgeCatalog())
+  assert.deepEqual(Object.keys(examples), [...challengeIds(), ...trialIds()])
+  const records = report => new Map(Object.values(report.tables).flat().map(({ ref, reviewer, ...row }) => [ref, row]))
+  for (const [id, { ranking, originals }] of Object.entries(examples)) {
+    const review = id.startsWith('T') ? trialReview(id) : caseReview(id)
+    const before = records(review.before)
+    const after = records(review.after)
+    assert.deepEqual(ranking, rankEvidence(id))
+    assert.equal(Object.keys(originals).length, ranking.ranked.length)
+    for (const { ref, kind } of ranking.ranked) {
+      const [old, current] = originals[ref]
+      assert.deepEqual(kind === 'same' ? current : old, before.get(ref) ?? null)
+      assert.deepEqual(current, after.get(ref) ?? null)
+    }
+  }
+})
+
 test('CLI exports a new HTML file and refuses overwrites and malformed flags', t => {
   const dir = mkdtempSync(join(tmpdir(), 'tsi-export-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const file = join(dir, 'review.html')
   const cli = fileURLToPath(new URL('../src/workbench/cli.mjs', import.meta.url))
-  const run = (...args) => spawnSync(process.execPath, [cli, ...args], { timeout: 10000 })
+  const run = (...args) => {
+    const result = spawnSync(process.execPath, [cli, ...args], { timeout: 30000 })
+    assert.ifError(result.error)
+    return result
+  }
   assert.equal(run('--export', file).status, 0)
-  assert.notEqual(run('--export', file).status, 0)
+  assert.equal(run('--export', file).status, 1)
   assert.equal(readFileSync(file, 'utf8'), buildPage())
   assert.equal(run('--port', '65536').status, 2)
   assert.equal(run('--export', join(dir, 'unrelated.txt')).status, 2)

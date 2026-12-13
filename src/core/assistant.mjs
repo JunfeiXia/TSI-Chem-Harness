@@ -41,6 +41,10 @@ const subject = id => subjects[id.startsWith('impurity.') ? 'impurity' : id.spli
 function prepare(caseId) {
   if (typeof caseId !== 'string' || !/^[KT][0-9]{3}$/.test(caseId)) throw new RangeError('Unknown public exercise')
   const { before, after, change } = caseId[0] === 'T' ? trialReview(caseId) : caseReview(caseId)
+  return evidenceContext(caseId, before, after, change)
+}
+
+function evidenceContext(caseId, before, after, change) {
   if (![before, after, change].every(x => x.synthetic === true && x.authorized === false) ||
       before.digest !== change.before.digest || after.digest !== change.after.digest) {
     throw new TypeError('Invalid public exercise')
@@ -147,6 +151,14 @@ function render(context, mode, plan, failure = '') {
 export function assistChange(caseId) {
   const context = prepare(caseId)
   return render(context, 'local', localPlan(context.packet))
+}
+
+// Reuse the exact pre-ranking lead order for local paired evaluation.
+// This helper cannot reach the model adapter or register an opinion.
+export function priorLeads(before, after, change) {
+  const context = evidenceContext('', before, after, change)
+  const brief = render(context, 'local', localPlan(context.packet))
+  return unique([...brief.gaps, ...brief.actions].map(item => item.refs[0]))
 }
 
 const failures = new Set(['unavailable', 'invalid_response', 'invalid_json', 'invalid_scope',

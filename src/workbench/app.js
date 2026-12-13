@@ -2,11 +2,11 @@
 'use strict'
 
 const byId = id => document.getElementById(id)
-const { version, catalog, reports, plans, diagrams, engineering, verification, revisions, batch, liveAssist, trial } = JSON.parse(byId('data').textContent)
+const { version, catalog, reports, plans, diagrams, engineering, verification, revisions, batch, liveAssist, trial, knowledge } = JSON.parse(byId('data').textContent)
 const token = document.querySelector('meta[name=tsi-token]').content
 const { targets } = catalog
 const nav = { routes: '路线比较', plan: '多步规划', engineering: '联动评审', verification: '档案核查',
-  versions: '版本对照', moc: '变更评审', batch: '批量验证', trial: '独立试评', lineage: '批次谱系', schedule: '设备排程', compliance: '合规评审', library: '证据库' }
+  versions: '版本对照', moc: '变更评审', batch: '批量验证', trial: '独立试评', knowledge: '知识库', lineage: '批次谱系', schedule: '设备排程', compliance: '合规评审', library: '证据库' }
 const domains = { handoff: '工艺交接', equipment: '设备适配', compliance: '合规评审', lineage: '批次谱系', schedule: '设备排程' }
 const labels = { REVIEWABLE: '可提审', NEEDS_REVIEW: '待复核', CONFLICT: '有冲突', PASS: '已覆盖', BLOCK: '有冲突', UNKNOWN: '待复核', CONDITIONAL: '部分覆盖' }
 const reasons = { explicit_rejection: '存在明确否决记录', scope_changed: '原证据不覆盖新范围',
@@ -20,6 +20,7 @@ const operations = { split: '分流', merge: '合批', rework: '返工', recover
 const icons = {
   batch: 'M4 19h16M6 16v-4m6 4V5m6 11V8',
   trial: 'M6 4h12v16H6zM9 9h6m-6 5 2 2 4-4',
+  knowledge: 'M4 4v16m5-14v14m4-16 6 16',
   moc: 'M5 4h14v17H5zM9 2v4h6V2zM8 13l3 3 5-6',
   versions: 'M7 3v13m0 0a2.5 2.5 0 1 0 .1 0M17 8v8m0 0a2.5 2.5 0 1 0 .1 0M17 3a2.5 2.5 0 1 0 .1 0M7 13c0-3 10 0 10-5',
   verification: 'M14 3H5v18h8M14 3v5h5l-5-5M8 8h2M8 12h3m7 6 3 3M19 15a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
@@ -89,7 +90,8 @@ function render() {
     <nav>${Object.entries(nav).map(([k, v]) => `<button data-act="page/${k}" aria-current="${state.page === k}">${icon(k)}${v}</button>`).join('')}</nav>
     <div class="row"><small class="local"><i></i>${token ? '本机服务' : '离线版'}</small><button class="dark" data-act="export">${icon('export')}导出报告</button></div></div>`
   const extra = state.page === 'routes' ? '' : `<select aria-label="当前路线" id="routeSelect">${report.routes.map(r => `<option value="${r.id}" ${r === route ? 'selected' : ''}>路线 ${r.id} · ${r.name}</option>`).join('')}</select>`
-  byId('main').innerHTML = state.page === 'trial' ? '<div class="wrap" id="trial-app"></div>' :
+  byId('main').innerHTML = state.page === 'knowledge' ? `<div class="wrap">${knowledgePage()}</div>` :
+    state.page === 'trial' ? '<div class="wrap" id="trial-app"></div>' :
     state.page === 'batch' ? `<div class="wrap">${batchPanel()}</div>` :
     state.page === 'moc' ? `<div class="wrap">${changePanel()}</div>` :
     state.page === 'versions' ? `<div class="wrap">${versionsPanel()}</div>` :
@@ -349,6 +351,7 @@ async function match(event) {
   } catch { if (current === lookup) results.textContent = '无法连接本机解析服务。' }
 }
 function download() {
+  if (state.page === 'knowledge') return knowledgeAction('export')
   if (state.page === 'trial') return saveRevisionFile('TSI-trial-control.json',JSON.stringify(trial,null,2),'application/json')
   if (state.page === 'batch') return batchAction('export')
   if (state.page === 'moc') return exportChange()
@@ -395,6 +398,7 @@ async function act(action) {
     case 'versions': return revisionAction(value)
     case 'moc': return changeAction(value)
     case 'batch': return batchAction(value)
+    case 'kb': return knowledgeAction(value)
     case 'case': if (Object.hasOwn(verification, value)) state.caseId = value; break
     case 'proof': return showVerificationProof(value)
     case 'evidence': return engineeringEvidence(value)
@@ -444,6 +448,7 @@ document.addEventListener('click', event => {
 document.addEventListener('change', event => {
   const { id, value } = event.target
   if (id === 'batchGroup' || id === 'batchStatus') batchFilter(id, value)
+  if (id === 'knowledge-case') knowledgeAction('case:' + value)
   if (id === 'routeSelect') act('route/' + value)
   if (id === 'beforeRevision' || id === 'afterRevision') pickRevision(id, value)
   if (id === 'inputType') resetSearch()
@@ -470,6 +475,11 @@ document.addEventListener('submit', event => {
 // stay out of addresses, referrers and exported reports.
 function openBookmark() {
   const [page, id, key, supply, change, site] = location.hash.slice(1).split('/')
+  if (page === 'knowledge') {
+    state.page = page
+    knowledgeBookmark(id)
+    return
+  }
   if (page === 'trial') {
     state.page = page
     return

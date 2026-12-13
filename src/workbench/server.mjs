@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url'
 import { Worker } from 'node:worker_threads'
 import { buildPage, demoDesk } from './page.mjs'
 import { challengeIds } from '../batch.mjs'
+import { trialIds } from '../trial.mjs'
+import { rankEvidence } from '../core/ranking.mjs'
 import { loadPrecedents } from '../core/precedents.mjs'
 
 const engine = fileURLToPath(new URL('../../tools/chem/engine.py', import.meta.url))
@@ -106,10 +108,10 @@ async function handleQuery(req, res, python, index, ask) {
   let data
   try {
     const text = new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks))
-    if (req.url === '/api/assist') {
-      const match = /^"(K[0-9]{3})"$/.exec(text)
+    if (req.url === '/api/assist' || req.url === '/api/rank') {
+      const match = /^"([KT][0-9]{3})"$/.exec(text)
       if (!match || res.destroyed) return [400, { error: 'invalid_request' }]
-      return ask(match[1])
+      return ask(match[1], req.url === '/api/rank')
     }
     if (req.url === '/api/precedents') {
       // A fixed tuple admits no path, source selector or duplicate keys.
@@ -144,11 +146,12 @@ export function createWorkbenchServer(indexPath = process.env.TSI_ORD_INDEX, ass
   const index = loadPrecedents(indexPath)
   const html = buildPage(token, index, Boolean(assist))
   let remaining = 4
-  async function ask(id) {
-    if (!challengeIds().includes(id)) return [400, { error: 'invalid_request' }]
+  async function ask(id, rank) {
+    if (!challengeIds().includes(id) && !(rank && trialIds().includes(id))) return [400, { error: 'invalid_request' }]
     if (!remaining) return [429, { error: 'limit' }]
     remaining--
-    return [200, await assist(id)]
+    const result = await assist(id)
+    return [200, rank ? rankEvidence(id, result) : result]
   }
   const python = process.env.TSI_CHEM_PYTHON || 'python'
   let running = 0
@@ -168,7 +171,7 @@ export function createWorkbenchServer(indexPath = process.env.TSI_ORD_INDEX, ass
       return res.end(req.url === '/' ? html : demoDesk())
     }
     if (req.method !== 'POST' || (!['/api/match', '/api/precedents', '/api/dossier'].includes(req.url) &&
-        !(assist && req.url === '/api/assist'))) {
+        !(assist && ['/api/assist', '/api/rank'].includes(req.url)))) {
       return send(404, { error: 'not_found' })
     }
     if (req.headers.origin !== 'http://' + host || req.headers['x-tsi-token'] !== token) {

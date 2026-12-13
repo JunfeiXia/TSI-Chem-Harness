@@ -21,7 +21,7 @@ function bytes(path) {
   } finally { closeSync(fd) }
 }
 
-function parseJson(buffer, preserveDecimals = true) {
+export function parseJson(buffer, preserveDecimals = true) {
   try {
     const text = new TextDecoder('utf-8', { fatal: true }).decode(buffer)
     // JSON.parse alone silently keeps the last occurrence of a repeated
