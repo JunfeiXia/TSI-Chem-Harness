@@ -232,14 +232,14 @@ function findingChanges(left, right) {
 
 // Walk each topology separately. Combining edges before traversal would
 // create paths that never existed in either of the two revisions.
-function impact(before, after, changes, findings) {
+export function affectedSteps(before, after, changes, extra = new Set(), all = false) {
   const left = before.tables
   const right = after.tables
-  const scopeChanged = ['site', 'line', 'process', 'start', 'end'].some(k =>
+  const scopeChanged = all || ['site', 'line', 'process', 'start', 'end'].some(k =>
     left.scope[0][k] !== right.scope[0][k])
   const changed = new Set(changes.map(c => c.ref))
   const revisedDraws = new Set(changes.filter(c => c.table === 'uses' &&
-    c.fields.some(f => ['lot', 'step', 'amount', 'unit'].includes(f.key))).map(c => c.ref))
+    c.fields.some(f => ['added', 'removed', 'lot', 'step', 'amount', 'unit'].includes(f.key))).map(c => c.ref))
   const direct = new Set()
   const affected = new Set()
   for (const report of [before, after]) {
@@ -253,7 +253,7 @@ function impact(before, after, changes, findings) {
     for (const u of uses) {
       if (revisedDraws.has(u.ref) && open.has('balance.allocation.' + u.lot)) lots.add(u.lot)
     }
-    const local = new Set(steps.filter(s => scopeChanged || touched.has(s.ref)).map(s => s.ref))
+    const local = new Set(steps.filter(s => scopeChanged || extra.has(s.ref) || touched.has(s.ref)).map(s => s.ref))
     for (const row of [...uses, ...equipment, ...inspections]) {
       if (touched.has(row.ref) || lots.has(row.lot)) local.add(row.step)
     }
@@ -269,7 +269,13 @@ function impact(before, after, changes, findings) {
   return {
     directSteps: order.filter(id => direct.has(id)),
     downstreamSteps: order.filter(id => affected.has(id) && !direct.has(id)),
-    affectedSteps: order.filter(id => affected.has(id)),
+    affectedSteps: order.filter(id => affected.has(id))
+  }
+}
+
+function impact(before, after, changes, findings) {
+  return {
+    ...affectedSteps(before, after, changes),
     globalChanged: before.scopes.line !== after.scopes.line ||
       changes.some(c => ['scope', 'compliance'].includes(c.table)) ||
       findings.some(f => f.before?.step === null || f.after?.step === null)

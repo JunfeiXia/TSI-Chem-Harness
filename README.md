@@ -16,7 +16,7 @@
   <a href="https://github.com/JunfeiXia/TSI-Chem-Harness">GitHub</a>
 </p>
 
-**[上手指南](docs/getting-started.md)**　·　[安装插件](#安装插件)　·　[工作台](docs/workbench.md)　·　[中试联审](docs/pilot.md)　·　[工具示例](docs/examples.md)　·　[项目架构](docs/framework.md)
+**[上手指南](docs/getting-started.md)**　·　[安装插件](#安装插件)　·　[工作台](docs/workbench.md)　·　[中试联审](docs/pilot.md)　·　[变更交接](docs/impact.md)　·　[工具示例](docs/examples.md)　·　[项目架构](docs/framework.md)
 
 ## 项目范围
 
@@ -24,7 +24,7 @@
 
 **有机合成与精细化工**　当前重点是多步合成与间歇生产场景。系统把路线分支与物料流向、独立试验批与样品读数、供应商凭据和目标产线联系起来，区分设计假设、计划条件和实际结果。失败记录、相互冲突的证据及尚未执行的检查都会保留。
 
-**从小试到中试**　选定一版小试记录和一份工程档案，指定工厂、产线和时段。系统逐项核对工艺交接、设备适配、排程、质量、供应链与合规材料，列出需要补证的事项和对应原件。换线后可以回到旧版，比较判断为何发生变化。
+**从小试到中试**　选定一版小试记录和一份工程档案，指定工厂、产线和时段。系统逐项核对工艺交接、设备适配、排程、质量、供应链与合规材料，列出需要补证的事项和对应原件。换线、换供应商或补证后，可以沿物料流向追踪直接与下游影响，比较哪些缺口已解除，导出可离线回放的交接包。
 
 | 研发任务 | 从这里开始 |
 | --- | --- |
@@ -33,6 +33,7 @@
 | 自定义路线、比较小试、追溯失败批次 | [小试指南](docs/lab.md) · [路线模板](templates/lab.json) |
 | 导入工程档案、核对换商与换线差异 | [Excel 模板](templates/template.xlsx) · [填写说明](docs/intake.md) · [版本对照](docs/revisions.md) |
 | 核对候选产线、共享资源和合规凭据 | [中试工程联审](docs/pilot.md) · [批次与排程](docs/lineage.md) |
+| 追查换商影响、核对补证和交付版本 | [变更影响与交接包](docs/impact.md) · [换商演示](http://127.0.0.1:4196/#impact/IMP4) |
 | 查找原件、追踪变更和复核未决项 | [知识库](docs/knowledge.md) · [跨领域关联](docs/knowledge-links.md) · [变更评审](docs/change.md) |
 
 ## 快速体验
@@ -53,9 +54,11 @@ npm run workbench
 | [PIL2](http://127.0.0.1:4196/#pilot/PIL2) | `NEEDS_REVIEW` | 换线后设备检验记录已撤回，安装事项仅有回执 |
 | [PIL3](http://127.0.0.1:4196/#pilot/PIL3) | `CONFLICT` | 跨厂后设备能力、共享负荷、批值范围和风险结论出现冲突 |
 
+再打开[变更影响分析](http://127.0.0.1:4196/#impact/IMP4)，从 IMP4 切换到 IMP5。换供应商后，T2 直接受影响，T3 使用其产出，T1 保留原判断。补证后可回查四项缺口如何解除。
+
 ## 安装插件
 
-要在 [DeepSeek Harness](https://www.deepseek.com/harness/zh/)（DSH）中使用，还需准备 pnpm 和 DSH。本版 `0.1.0-alpha.19` 使用 DSH `0.2.2-rc.5` 验证。在源码目录打开新终端，选择一组命令，装入 `web` 配置。
+要在 [DeepSeek Harness](https://www.deepseek.com/harness/zh/)（DSH）中使用，还需准备 pnpm 和 DSH。本版 `0.1.0-alpha.20` 使用 DSH `0.2.2-rc.5` 验证。在源码目录打开新终端，选择一组命令，装入 `web` 配置。
 
 **Windows PowerShell**
 
@@ -76,7 +79,7 @@ dsh plugin --profile web add "$PWD/$pkg" --offline --ignore-scripts
 
 > 调用 `tsi_chem_pilot_review`，用案例 `PIL2` 说明换线后哪两项材料需要复核，并列出原件编号。
 
-默认提供 15 个只读工具。配置经校验的 [ORD 摘要](docs/ord.md)后共 16 个。参见[安装排错](docs/getting-started.md)和[完整工具参数](docs/examples.md)。
+默认提供 16 个只读工具。配置经校验的 [ORD 摘要](docs/ord.md)后共 17 个。参见[安装排错](docs/getting-started.md)和[完整工具参数](docs/examples.md)。
 
 ## 使用边界与开发
 

@@ -173,7 +173,10 @@ function projectDiff(before, after) {
   for (const g of current) if (!old.has(g)) row('来源问题', null, g)
   if (!changes.length && !lab && !pilot) return hint('项目、请求、活动和来源相同。')
   const more = lab || pilot ? hint(`摘要不含${pilot ? '中试联审' : '小试'}明细。核对两版请运行 <code>npm run project -- diff STORE ${esc(after.projectId)} ${before.version} ${after.version}</code>`) : ''
-  return `<div class="pj-diff">${changes.join('')}</div>` + more +
+  const impact = [before, after].every(s => s.policy === 'synthetic-project/3') ?
+    hint(`从「中试工程联审 → 变更影响分析」打开以下命令导出的报告。<br>
+      <code>npm run project -- impact STORE ${esc(after.projectId)} ${before.version} ${after.version} impact.json</code>`) : ''
+  return `<div class="pj-diff">${changes.join('')}</div>` + more + impact +
     (count > changes.length ? hint(`仅展示前 ${changes.length} 项，共 ${count} 项变化。请导出视图查看完整记录。`) : '')
 }
 

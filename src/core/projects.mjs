@@ -149,12 +149,37 @@ function summary(snapshot, previous) {
     dossierStatus: revision?.status ?? null, changes: changes(previous?.input, input) }
 }
 
-function history(root, id, wanted = [], collect = false) {
+function replay(raw, id, head, advance) {
+  const { input: value, revision, engine, recordedAt } = JSON.parse(raw)
+  const input = normalizeProject(value)
+  if (input.project.id !== id || !engine || typeof engine !== 'string' ||
+      new Date(recordedAt).toISOString() !== recordedAt) throw new Error()
+  const ref = input.request?.dossier
+  if (ref) verifyRevision(revision, ref.id, ref.version)
+  const snapshot = build(input, revision, head, recordedAt, engine, advance)
+  if (snapshot === head || encode(snapshot) !== raw) throw new Error()
+  return snapshot
+}
+
+// A bundle replays exactly the same transitions as the local journal, without
+// opening any path from the supplied document or writing records to disk.
+export function replayProjectPrefix(id, entries) {
+  const advance = ledger()
+  let head = null
+  return entries.map(entry => {
+    head = replay(encode(entry), id, head, advance)
+    return head
+  })
+}
+
+function history(root, id, wanted = [], collect = false, retain = 0) {
   if (typeof root !== 'string' || !root.trim() || !validId(id)) throw new TypeError('项目目录或编号无效')
   if (wanted.some(n => !Number.isSafeInteger(n) || n < 1)) throw new RangeError('项目版本无效')
   const base = resolve(root)
   const dir = join(base, prefix + id)
   const found = new Map()
+  const records = []
+  let retainedBytes = 0
   const snapshots = []
   const advance = ledger()
   let head = null, latest
@@ -165,23 +190,32 @@ function history(root, id, wanted = [], collect = false) {
       for (const [i, file] of files.entries()) {
         if (file !== filename(i + 1)) throw new Error()
         const raw = readFile(join(dir, file))
-        const { input: value, revision, engine, recordedAt } = JSON.parse(raw)
-        const input = normalizeProject(value)
-        if (input.project.id !== id || !engine || typeof engine !== 'string' ||
-            new Date(recordedAt).toISOString() !== recordedAt) throw new Error()
-        const ref = input.request?.dossier
-        if (ref) verifyRevision(revision, ref.id, ref.version)
-        const snapshot = build(input, revision, head, recordedAt, engine, advance)
-        if (snapshot === head || encode(snapshot) !== raw) throw new Error()
+        const snapshot = replay(raw, id, head, advance)
+        if (i < retain) {
+          retainedBytes += Buffer.byteLength(raw)
+          if (retainedBytes > 32 * 1024 * 1024) throw new RangeError('交接包超出大小限制')
+          records.push(snapshot)
+        }
         if (collect || i === files.length - 1) latest = summary(snapshot, head)
         if (collect) snapshots.push(latest)
         head = snapshot
         if (wanted.includes(head.version)) found.set(head.version, head)
       }
-    } catch { throw new Error('项目快照链校验失败') }
+    } catch (err) {
+      if (err.message === '交接包超出大小限制') throw err
+      throw new Error('项目快照链校验失败')
+    }
   }
   if (wanted.some(n => !found.has(n))) throw new RangeError('未知项目版本')
-  return { base, dir, advance, head, latest, snapshots, found }
+  return { base, dir, advance, head, latest, snapshots, found, records }
+}
+
+export function projectRange(root, id, from, to, retain = false) {
+  if (!Number.isSafeInteger(from) || !Number.isSafeInteger(to) || from < 1 || from >= to) {
+    throw new RangeError('请按先后顺序选择两个不同版本')
+  }
+  const { found, records } = history(root, id, [from, to], false, retain ? to : 0)
+  return { left: found.get(from), right: found.get(to), records }
 }
 
 export function appendProject(root, value, parent) {

@@ -8,6 +8,7 @@ import { types } from 'node:util'
 import { projectDemo } from '../project.mjs'
 import { labBrief, labCaseIds } from '../lab.mjs'
 import { pilotBrief, pilotCaseIds } from '../pilot.mjs'
+import { impactBrief, impactCaseIds } from '../impact.mjs'
 import { changeScenarios, changeSummary } from '../change.mjs'
 import { challengeIds } from '../batch.mjs'
 import { assistChange } from '../core/assistant.mjs'
@@ -594,38 +595,72 @@ function registerLab(ctx) {
   })
 }
 
-// Project journals and original measurements remain local. Only the six
-// domain verdicts and unresolved evidence references reach the model.
-function registerPilot(ctx) {
-  const choices = { caseId: pilotCaseIds }
-  const string = { type: 'string' }
-  const integer = { type: 'integer' }
-  const domains = ['handoff', 'equipment', 'schedule', 'quality', 'compliance', 'supply']
+const pilotDomains = ['handoff', 'equipment', 'schedule', 'quality', 'compliance', 'supply']
+
+// Both views select a published example. The host cannot supply project
+// journals, version pairs, original measurements or review decisions.
+function registerPilotBrief(ctx, { name, description, kind, caseIds, brief, fields }) {
+  const choices = { caseId: caseIds }
   ctx.tools.register({
-    name: 'tsi_chem_pilot_review',
-    description: 'Review a fictional pilot request across lab handoff, equipment, schedule, quality, compliance and supply. PIL1 is reviewable, PIL2 lacks evidence, PIL3 has conflicts. Public examples only, no operational approval.',
+    name, description,
     parameters: closed(enumProperties(choices)),
     output: {
       schema: closed({
-        contract: { type: 'string', const: 'tsi.pilot-brief/1' }, ...enumProperties(choices),
+        contract: { type: 'string', const: `tsi.${kind}-brief/1` }, ...enumProperties(choices),
         synthetic: { type: 'boolean', const: true }, authorized: { type: 'boolean', const: false },
         humanEvaluation: { type: 'null' }, simulatedReview: { type: 'null' },
-        projectId: string, requestId: string, site: string, line: string,
-        labVersion: integer, dossierVersion: integer, digest: string, status: reviewStatus,
-        domains: closed(Object.fromEntries(domains.map(key => [key, reviewStatus]))),
-        unresolved: { type: 'array', items: closed({
-          id: string, domain: { type: 'string', enum: domains },
-          status: { type: 'string', enum: ['BLOCK', 'UNKNOWN', 'CONDITIONAL'] },
-          reason: string, refs: { type: 'array', items: string },
-        }) },
+        projectId: { type: 'string' }, digest: { type: 'string' }, ...fields,
       }),
       render(_args, value) { return [{ type: 'text', text: JSON.stringify(value) }] },
     },
     async execute(args, exec) {
       exec.signal.throwIfAborted()
       const selected = parseRouteArgs(args, choices, 'caseId')
-      if (!selected) throw new TypeError('Expected one public pilot case.')
-      return pilotBrief(selected.caseId)
+      if (!selected) throw new TypeError(`Expected one public ${kind} case.`)
+      return brief(selected.caseId)
+    },
+  })
+}
+
+function registerPilot(ctx) {
+  const string = { type: 'string' }
+  const integer = { type: 'integer' }
+  registerPilotBrief(ctx, {
+    name: 'tsi_chem_pilot_review',
+    description: 'Review a fictional pilot request across lab handoff, equipment, schedule, quality, compliance and supply. PIL1 is reviewable, PIL2 lacks evidence, PIL3 has conflicts. Public examples only, no operational approval.',
+    kind: 'pilot', caseIds: pilotCaseIds, brief: pilotBrief,
+    fields: {
+      requestId: string, site: string, line: string, labVersion: integer, dossierVersion: integer, status: reviewStatus,
+      domains: closed(Object.fromEntries(pilotDomains.map(key => [key, reviewStatus]))),
+      unresolved: { type: 'array', items: closed({
+        id: string, domain: { type: 'string', enum: [...pilotDomains] },
+        status: { type: 'string', enum: ['BLOCK', 'UNKNOWN', 'CONDITIONAL'] },
+        reason: string, refs: { type: 'array', items: string },
+      }) },
+    },
+  })
+}
+
+function registerImpact(ctx) {
+  const strings = { type: 'array', items: { type: 'string' } }
+  const integer = { type: 'integer' }
+  const finding = { oneOf: [
+    { type: 'string', enum: ['PASS', 'BLOCK', 'UNKNOWN', 'CONDITIONAL'] }, { type: 'null' },
+  ] }
+  registerPilotBrief(ctx, {
+    name: 'tsi_chem_pilot_impact',
+    description: 'Compare two public fictional pilot revisions. IMP1 changes line, IMP2 changes site, IMP3 resolves conflicts, IMP4 changes supplier and IMP5 adds evidence. Trace affected steps and gaps. Read-only, no approval.',
+    kind: 'impact', caseIds: impactCaseIds, brief: impactBrief,
+    fields: {
+      from: integer, to: integer, beforeStatus: reviewStatus, afterStatus: reviewStatus,
+      directSteps: strings, downstreamSteps: strings,
+      gaps: closed({ opened: integer, persistent: integer, resolved: integer, removed: integer, clear: integer }),
+      evidence: closed({ inherited: integer, refreshed: integer, invalidated: integer, recheck: integer }),
+      issues: { type: 'array', items: closed({
+        id: { type: 'string' }, domain: { type: 'string', enum: [...pilotDomains] },
+        gap: { type: 'string', enum: ['opened', 'persistent', 'resolved', 'removed'] },
+        beforeStatus: finding, afterStatus: finding, refs: strings,
+      }) },
     },
   })
 }
@@ -653,5 +688,6 @@ export function apply(ctx) {
   registerProject(ctx)
   registerLab(ctx)
   registerPilot(ctx)
+  registerImpact(ctx)
   registerSummary(ctx, process.env.TSI_ORD_SUMMARY)
 }

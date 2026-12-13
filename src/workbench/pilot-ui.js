@@ -14,15 +14,22 @@ clearPilot()
 
 // The browser checks a local report's shape and references, never its
 // provenance or the underlying engineering facts. Recompute via the CLI.
-function isPilotReport(v) {
-  const { text, id, hash, positive, optional, list, choice, shape, flags, project, request } = projectValidators()
-  const count = n => n === 0 || positive(n)
-  const decimal = v => text(v) && /^\d+(\.\d+)?$/.test(v)
+function pilotValidators() {
+  const { text, id, optional, list, choice, shape } = projectValidators()
   const status = v => ['REVIEWABLE', 'NEEDS_REVIEW', 'CONFLICT'].includes(v)
   const check = shape({
     id: text, domain: choice(pilotDomains), step: optional(id), status: s => ['PASS','BLOCK','UNKNOWN','CONDITIONAL'].includes(s),
     reason: text, refs: list(text, 2048), owner: text, action: text
   })
+  const domains = shape(Object.fromEntries(Object.keys(pilotDomains).map(key => [key, status])))
+  return { status, domains, check }
+}
+
+function isPilotReport(v) {
+  const { text, id, hash, positive, optional, list, choice, shape, flags, project, request } = projectValidators()
+  const { status, domains, check } = pilotValidators()
+  const count = n => n === 0 || positive(n)
+  const decimal = v => text(v) && /^\d+(\.\d+)?$/.test(v)
   const comparison = shape({ status: s => ['COMPARABLE','INSUFFICIENT'].includes(s), count,
     min: optional(decimal), max: optional(decimal), mean: optional(decimal) })
   const lab = shape({ version: positive, hash, digest: hash, requestId: id, site: id, line: id,
@@ -38,7 +45,6 @@ function isPilotReport(v) {
     reservations: list(shape({ ref: id, ...slot }), 128) })
   const compliance = shape({ ref: id, scope: hash, item: choice(pilotItems),
     applicability: choice(pilotApplies), state: choice(pilotStates), from: text, until: text })
-  const domains = shape(Object.fromEntries(Object.keys(pilotDomains).map(key => [key, status])))
   if (!shape({ contract: s => s === 'tsi.pilot-review/1', policy: s => s === 'synthetic-pilot-review/1',
     engine: text, ...flags, project, request, status, domains, findings: list(check, 8192), digest: hash,
     snapshot: optional(shape({ version: positive, hash })), scope: hash, lab, dossier: shape({ id, version: positive, hash, status }),
@@ -51,21 +57,25 @@ function isPilotReport(v) {
     [c.min, c.max, c.mean].every(n => c.count >= 2 ? n !== null : n === null)
 }
 
-async function loadPilot(file) {
-  if (!file || state.page !== 'pilot') return
-  const pending = pilotSelection.pending = Symbol()
+function loadPilot(file) {
+  return loadReviewFile(file, 'pilot', pilotSelection, isPilotReport, clearPilot, '联审')
+}
+
+async function loadReviewFile(file, page, view, validate, clear, label) {
+  if (!file || state.page !== page) return
+  const pending = view.pending = Symbol()
   try {
     if (!file.size || file.size > 4 * 1024 * 1024) throw new Error()
     const bytes = await file.arrayBuffer()
-    if (pending !== pilotSelection.pending) return
+    if (pending !== view.pending) return
     const value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
-    if (!isPilotReport(value)) throw new Error()
-    clearPilot()
-    pilotSelection.local = value
+    if (!validate(value)) throw new Error()
+    clear()
+    view.local = value
   } catch {
-    if (pending !== pilotSelection.pending) return
-    pilotSelection.pending = null
-    pilotSelection.error = '打开失败，仍显示原报告。请选择命令行导出的联审 JSON，文件不超过 4 MiB。'
+    if (pending !== view.pending) return
+    view.pending = null
+    view.error = '打开失败，仍显示原报告。请选择命令行导出的' + label + ' JSON，文件不超过 4 MiB。'
   }
   render()
 }
@@ -244,6 +254,7 @@ function pilotPanel() {
       <button class="link" data-act="page/project">研发项目</button>${icon('next', 14)}<h1>中试工程联审</h1>${badge(r.status)}</div>
       <p class="hint">${esc(r.projectId)} ${esc(r.project.name)}　路线 ${esc(q.route)} v${q.routeVersion} · 工艺 ${esc(q.process)} v${q.processVersion}</p></div>
     <div class="pj-upload"><div class="row">
+      <button class="search" data-act="page/impact">${icon('versions', 15)}变更影响分析</button>
       ${local ? '<button class="link" data-act="pilot/reset">清除并返回示例</button>'
         : `<select id="pilot-case" aria-label="公开联审示例">${options.join('')}</select>`}
       <button class="search" data-act="pilot/open">${icon('project', 15)}打开联审报告</button>

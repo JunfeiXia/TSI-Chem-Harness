@@ -9,6 +9,7 @@ import { changeSummary } from '../src/change.mjs'
 import { projectDemo } from '../src/project.mjs'
 import { labBrief, labDemo } from '../src/lab.mjs'
 import { pilotBrief, pilotDemo } from '../src/pilot.mjs'
+import { impactBrief, impactDemo } from '../src/impact.mjs'
 import { challengeIds } from '../src/batch.mjs'
 import { trialIds } from '../src/trial.mjs'
 import { assistChange } from '../src/core/assistant.mjs'
@@ -26,7 +27,7 @@ const demoNames = ['tsi_chem_review_demo', 'tsi_chem_review_scaleup', 'tsi_chem_
   'tsi_chem_compare_routes', 'tsi_chem_plan_routes', 'tsi_chem_review_engineering', 'tsi_chem_verify_dossier',
   'tsi_chem_compare_revisions', 'tsi_chem_review_change', 'tsi_chem_assist_change',
   'tsi_chem_rank_evidence', 'tsi_chem_search_knowledge', 'tsi_chem_project_snapshot', 'tsi_chem_lab_handoff',
-  'tsi_chem_pilot_review']
+  'tsi_chem_pilot_review', 'tsi_chem_pilot_impact']
 const active = { signal: new AbortController().signal }
 
 function mount(summaryPath) {
@@ -654,20 +655,90 @@ test('pilot tool retains six domain verdicts and only unresolved evidence refere
   }
 })
 
-test('pilot tool accepts only one published ID and refuses project, source or archive data', async () => {
-  const tool = registeredTool(14)
-  const valid = { caseId: 'PIL1' }
-  const trap = () => assert.fail('executed caller code')
-  for (const args of [null, [], {}, 'PIL1', Object.create(valid), Object.assign(Object.create({}), valid),
-    new Proxy(valid, { getPrototypeOf: trap }), Object.defineProperty({}, 'caseId', { get: trap, enumerable: true }),
-    Object.defineProperty({}, 'caseId', { value: 'PIL1' }), { ...valid, [Symbol('extra')]: true },
-    ...['PIL0', 'PIL4', 'PIL1 ', 'pil1', 'LAB1', '../PIL1', 1, ['PIL1'], null, undefined].map(caseId => ({ caseId })),
-    ...['path', 'store', 'projectId', 'requestId', 'sources', 'line', 'pilot', 'input', 'labVersion',
-      'dossierVersion', 'authorized', 'humanEvaluation', 'simulatedReview'].map(key => ({ ...valid, [key]: 'extra' }))]) {
-    await assert.rejects(tool.execute(args, active), { name: 'TypeError', message: 'Expected one public pilot case.' })
+test('impact tool traces changed steps and non-clear checks across five published revision pairs', async () => {
+  const tool = registeredTool(15)
+  const ids = ['IMP1', 'IMP2', 'IMP3', 'IMP4', 'IMP5']
+  const statuses = ['REVIEWABLE', 'NEEDS_REVIEW', 'CONFLICT', 'REVIEWABLE', 'NEEDS_REVIEW', 'REVIEWABLE']
+  assert.deepEqual(tool.parameters, {
+    type: 'object', additionalProperties: false, required: ['caseId'],
+    properties: { caseId: { type: 'string', enum: ids } },
+  })
+  const { schema } = tool.output
+  for (const [i, caseId] of ids.entries()) {
+    const args = Object.freeze({ caseId })
+    const report = impactDemo(caseId)
+    const expected = structuredClone(impactBrief(caseId))
+    const result = await tool.execute(args, active)
+    assert.deepEqual(result, expected)
+    assert.equal(result.contract, 'tsi.impact-brief/1')
+    assert.equal(result.caseId, caseId)
+    assert.equal(result.projectId, 'PJ4')
+    assert.equal(result.synthetic, true)
+    assert.equal(result.authorized, false)
+    assert.equal(result.humanEvaluation, null)
+    assert.equal(result.simulatedReview, null)
+    assert.match(result.digest, /^[a-f0-9]{64}$/)
+    assert.equal(result.digest, report.digest)
+    assert.deepEqual([result.from, result.to], [i + 2, i + 3])
+    assert.deepEqual([result.beforeStatus, result.afterStatus], statuses.slice(i, i + 2))
+    for (const [version, status, snapshot] of [[result.from, result.beforeStatus, report.before],
+      [result.to, result.afterStatus, report.after]]) {
+      assert.equal(version, snapshot.version)
+      assert.equal(status, snapshot.status)
+    }
+    assert.deepEqual(result.directSteps, report.directSteps)
+    assert.deepEqual(result.downstreamSteps, report.downstreamSteps)
+    assert.ok(result.downstreamSteps.every(step => !result.directSteps.includes(step)))
+    if (caseId === 'IMP4' || caseId === 'IMP5') {
+      assert.deepEqual(result.directSteps, ['T2'])
+      assert.deepEqual(result.downstreamSteps, ['T3'])
+      assert.equal(result.issues.length, 4)
+      assert.equal(result.gaps[caseId === 'IMP4' ? 'opened' : 'resolved'], 4)
+    }
+    for (const [counts, key] of [[result.gaps, 'gap'], [result.evidence, 'disposition']]) {
+      for (const [name, count] of Object.entries(counts)) {
+        assert.equal(count, report.checks.filter(check => check[key] === name).length)
+      }
+      assert.equal(Object.values(counts).reduce((sum, n) => sum + n, 0), report.checks.length)
+    }
+    assert.deepEqual(result.issues, report.checks.filter(check => check.gap !== 'clear')
+      .map(({ id, domain, gap, before, after }) => ({
+        id, domain, gap, beforeStatus: before?.status ?? null, afterStatus: after?.status ?? null,
+        refs: [...new Set([...(before?.refs ?? []), ...(after?.refs ?? [])])],
+      })))
+    for (const [object, shape] of [[result, schema], [result.gaps, schema.properties.gaps],
+      [result.evidence, schema.properties.evidence], ...result.issues.map(row => [row, schema.properties.issues.items])]) {
+      assert.equal(shape.additionalProperties, false)
+      assert.deepEqual(Object.keys(object).sort(), [...shape.required].sort())
+    }
+    assert.deepEqual(JSON.parse(tool.output.render(args, result)[0].text), expected)
+    result.gaps.opened = -1
+    result.directSteps.push('extra')
+    result.issues.length = 0
+    assert.deepEqual(await tool.execute(args, active), expected)
   }
-  await assert.rejects(tool.execute(valid, { signal: AbortSignal.abort() }), { name: 'AbortError' })
 })
+
+for (const [kind, index, id, rejected] of [
+  ['pilot', 14, 'PIL1', ['PIL0', 'PIL4', 'IMP1']],
+  ['impact', 15, 'IMP1', ['IMP0', 'IMP6', 'PIL1']],
+]) {
+  test(`${kind} tool accepts only one published ID and refuses project, version or archive data`, async () => {
+    const tool = registeredTool(index)
+    const valid = { caseId: id }
+    const trap = () => assert.fail('executed caller code')
+    for (const args of [null, [], {}, id, Object.create(valid), Object.assign(Object.create({}), valid),
+      new Proxy(valid, { getPrototypeOf: trap }), Object.defineProperty({}, 'caseId', { get: trap, enumerable: true }),
+      Object.defineProperty({}, 'caseId', { value: id }), { ...valid, [Symbol('extra')]: true },
+      ...[...rejected, id + ' ', id.toLowerCase(), 'LAB1', '../' + id, 1, [id], null, undefined].map(caseId => ({ caseId })),
+      ...['from', 'to', 'before', 'after', 'path', 'store', 'projectId', 'requestId', 'sources', 'line', 'pilot',
+        'input', 'labVersion', 'dossierVersion', 'authorized', 'humanEvaluation', 'simulatedReview']
+        .map(key => ({ ...valid, [key]: 'extra' }))]) {
+      await assert.rejects(tool.execute(args, active), { name: 'TypeError', message: `Expected one public ${kind} case.` })
+    }
+    await assert.rejects(tool.execute(valid, { signal: AbortSignal.abort() }), { name: 'AbortError' })
+  })
+}
 
 test('cancelled calls do not dispatch', async () => {
   for (const tool of mount()) {

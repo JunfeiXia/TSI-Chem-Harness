@@ -11,6 +11,8 @@ import { projectExample } from './project.mjs'
 import { labCaseIds, labDemo, labExample, reviewLab } from './lab.mjs'
 import { renderLabReport } from './workbench/lab-report.mjs'
 import { pilotDemo, pilotExample, pilotScopeKey } from './pilot.mjs'
+import { comparePilotReviews, impactDemo, impactExample } from './impact.mjs'
+import { buildTransferPackage, verifyTransferFile } from './core/transfer-package.mjs'
 import { renderPilotReport } from './workbench/pilot-report.mjs'
 
 const json = value => JSON.stringify(value, null, 2) + '\n'
@@ -59,10 +61,28 @@ function save(root, input, parent) {
   return { created, ...receipt(snapshot) }
 }
 
-function demo(dir, pilot = false) {
+function impact(report, output) {
+  if (output === undefined) return report
+  store(output, report)
+  const { projectId, before, after, directSteps, downstreamSteps, gaps, evidence, digest,
+    authorized, humanEvaluation, simulatedReview } = report
+  return { projectId, from: before.version, to: after.version, directSteps, downstreamSteps,
+    gaps, evidence, digest, authorized, humanEvaluation, simulatedReview }
+}
+function bundle(root, id, from, to, output) {
+  if (!/\.json$/i.test(output)) throw new Error('请指定新的 JSON 文件')
+  checkProjectDestination(output)
+  const pack = buildTransferPackage(root, id, version(from), version(to))
+  writeFileSync(output, journal.encode(pack), { flag: 'wx', mode: 0o600 })
+  const { projectId, digest, authorized, humanEvaluation, simulatedReview } = pack
+  return { projectId, from: pack.from, to: pack.to, digest, versions: pack.history.length,
+    transitions: pack.timeline.length, authorized, humanEvaluation, simulatedReview }
+}
+
+function demo(dir, kind = 'project') {
   checkProjectDestination(dir)
   mkdirSync(dir, { mode: 0o700 })
-  const { records, view } = pilot ? pilotExample() : projectExample()
+  const { records, view } = ({ project: projectExample, pilot: pilotExample, impact: impactExample })[kind]()
   const root = join(dir, 'store')
   let prior
   for (const snapshot of records) {
@@ -70,7 +90,7 @@ function demo(dir, pilot = false) {
     if (revision && revision.hash !== prior) {
       journal.publish(root, join(root, 'dossier-' + revision.dossierId), revision)
       prior = revision.hash
-      if (pilot) store(join(dir, 'E1-v' + revision.version + '.json'),
+      if (kind !== 'project') store(join(dir, 'E1-v' + revision.version + '.json'),
         { contract: 'tsi.intake/1', tables: revision.report.tables })
     }
     journal.publish(root, join(root, 'project-' + projectId), snapshot)
@@ -83,7 +103,14 @@ function demo(dir, pilot = false) {
 
 function main([mode, ...args]) {
   const [root, id, arg, last] = args
-  if (mode === 'pilot-demo' && args.length === 1) return demo(root, true)
+  if (mode === 'impact-demo' && args.length === 1) return demo(root, 'impact')
+  if (mode === 'impact-case' && [1, 2].includes(args.length)) return impact(impactDemo(root), id)
+  if (mode === 'impact' && [4, 5].includes(args.length)) {
+    return impact(comparePilotReviews(root, id, version(arg), version(last)), args[4])
+  }
+  if (mode === 'bundle' && args.length === 5) return bundle(...args)
+  if (mode === 'verify-bundle' && [1, 2].includes(args.length)) return verifyTransferFile(root, id)
+  if (mode === 'pilot-demo' && args.length === 1) return demo(root, 'pilot')
   if (mode === 'pilot' && [1, 2].includes(args.length)) return review(pilotDemo(root), id)
   if (mode === 'pilot-scope' && args.length === 1) {
     return { scope: pilotScopeKey(readProjectInput(root)), authorized: false, humanEvaluation: null, simulatedReview: null }
@@ -144,6 +171,8 @@ try {
     console.error('project handoff STORE ID VERSION [OUT.json|OUT.html]')
     console.error('project pilot-demo NEW_DIR | pilot PIL1|PIL2|PIL3 [OUT.json|OUT.html] | pilot-scope INPUT.json')
     console.error('project review STORE ID VERSION [OUT.json|OUT.html]')
+    console.error('project impact-demo NEW_DIR | impact-case IMP1 [OUT.json] | impact STORE ID FROM TO [OUT.json]')
+    console.error('project bundle STORE ID FROM TO OUT.json | verify-bundle PACKAGE.json [EXPECTED_DIGEST]')
   }
   process.exitCode = 2
 }

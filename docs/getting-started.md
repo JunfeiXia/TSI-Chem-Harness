@@ -49,7 +49,7 @@ pkg=$(npm pack --silent --ignore-scripts)
 tgz="$PWD/$pkg"
 ```
 
-确认已生成 `tsi-chem-harness-0.1.0-alpha.19.tgz`。如果已有这个包，PowerShell 可改用 `$tgz = (Resolve-Path -LiteralPath './tsi-chem-harness-0.1.0-alpha.19.tgz').Path`，macOS / Linux 使用 `tgz="$PWD/tsi-chem-harness-0.1.0-alpha.19.tgz"`。后续步骤在同一个终端运行。
+确认已生成 `tsi-chem-harness-0.1.0-alpha.20.tgz`。如果已有这个包，PowerShell 可改用 `$tgz = (Resolve-Path -LiteralPath './tsi-chem-harness-0.1.0-alpha.20.tgz').Path`，macOS / Linux 使用 `tgz="$PWD/tsi-chem-harness-0.1.0-alpha.20.tgz"`。后续步骤在同一个终端运行。
 
 ### 2. 安装并检查
 
@@ -89,7 +89,9 @@ dsh --profile web --dump-config | Select-String -SimpleMatch 'tsi-chem-harness'
 
 > 请调用 tsi_chem_pilot_review，参数为 {"caseId":"PIL2"}。逐项列出换线后的未解决问题和原件编号。
 
-返回的 `status` 应为 `NEEDS_REVIEW`。检查 `unresolved` 中的设备检验记录和安装事项。无需模型也可运行 `npm run project -- pilot PIL2` 查看完整报告。插件只读取三个公开示例，项目库导出步骤见[中试工程联审](pilot.md)。
+返回的 `status` 应为 `NEEDS_REVIEW`。检查 `unresolved` 中的设备检验记录和安装事项。无需模型也可运行 `npm run project -- pilot PIL2` 查看完整报告。该工具只读取三个公开示例，项目库导出步骤见[中试工程联审](pilot.md)。
+
+要追踪换供应商造成的变化，可调用 `tsi_chem_pilot_impact`，参数为 `{"caseId":"IMP4"}`。对照 [IMP5](http://127.0.0.1:4196/#impact/IMP5) 核对四项补证。按[变更影响与交接包](impact.md)在本地生成项目交接包，并用另行保存的摘要校验。
 
 ## 本机工作台
 
@@ -117,7 +119,7 @@ npm run workbench
 | 离线安装报告依赖未缓存 | 当前插件无额外 npm 运行依赖。检查已有 DSH 配置的其他依赖和 pnpm 是否就绪，在获准联网的环境准备缺失的依赖。 |
 | 已安装却没有工具 | 核对 `list`、`--dump-config` 和启动时的配置名，再确认会话加载了工具。不要将完整配置或密钥贴到公开问题中。 |
 | 工作台端口被占用 | 运行 `npm run workbench -- --port 4197`，打开 [备用端口](http://127.0.0.1:4197/#knowledge/T038)。 |
-| 只能看到 15 个工具 | 默认提供 15 个只读工具。仅在配置并通过校验的 [ORD 摘要](ord.md)可用时才加载第 16 个工具。 |
+| 只能看到 16 个工具 | 默认提供 16 个只读工具。仅在配置并通过校验的 [ORD 摘要](ord.md)可用时才加载第 17 个工具。 |
 
 ## 接下来
 

@@ -4,7 +4,7 @@
 
 **换线后，原来那批失败的小试和被撤回的证明去了哪里？** 一个研发项目可以有多次请求。每份快照保留当时的活动、来源和指定档案版本。查看历史时可以复原那次请求的依据，即使原档案库已不在同一台机器上。
 
-当前仅接受虚构项目。所有写入由本机命令行或本地核心接口发起。DSH 的 `tsi_chem_project_snapshot` 只读取 PJ1 的三份公开快照摘要，`tsi_chem_pilot_review` 只读取 PJ4 的三个中试案例。工作台可离线查看项目视图，不写项目库。
+当前仅接受虚构项目。所有写入由本机命令行或本地核心接口发起。DSH 的 `tsi_chem_project_snapshot` 只读取 PJ1 的三份公开快照摘要，`tsi_chem_pilot_review` 和 `tsi_chem_pilot_impact` 分别提供 PJ4 的三个中试案例和五组变更对照。工作台可离线查看项目视图，不写项目库。
 
 三种输入共用同一项目版本库。原有 `tsi.project/1` 用于项目管理和一般请求。管理自定义路线、多批小试、样品和分析读数时，使用[小试模板与交接指南](lab.md)中的 `tsi.project/2`。要将小试快照与候选产线的工程档案一起核查，另建 `tsi.project/3` [中试工程联审请求](pilot.md)。既有快照无需改写。
 
@@ -86,6 +86,19 @@ npm run project -- review ../pj4-demo/store PJ4 3 ../pj4-demo/pilot-v3.json
 
 在工作台「研发项目」打开 `../pj4-demo/view.json`，选择第 3 版可查看导出命令。进入「中试工程联审」，打开 `pilot-v3.json` 核对设备与合规缺口。项目视图只显示摘要，`dossierStatus` 只描述工程档案。完整联审结果见报告的 `status`、`domains` 和 `findings`。更换小试版本、工序映射、质量要求、排程或合规材料时，请另起请求编号。
 
+### 比较两个中试版本
+
+`diff` 适合查看一般项目变化。若两版都含中试联审，改用 `impact` 可追踪检查、依据和受影响工序。用另一个新目录生成 PJ4 的七版演练记录。这里选用项目版本号，V5 → V6 更换供应商，V6 → V7 补证。
+
+```sh
+npm run project -- impact-demo ../pj4-impact
+npm run project -- impact ../pj4-impact/store PJ4 5 6 ../pj4-impact/IMP4.json
+npm run project -- bundle ../pj4-impact/store PJ4 5 7 ../pj4-impact/transfer.json
+npm run project -- verify-bundle ../pj4-impact/transfer.json
+```
+
+在「中试工程联审 → 变更影响分析」打开 `IMP4.json`。V5 和 V7 的首尾对照可能看不到 V6 曾出现的缺口，可在交接包 `timeline` 中逐段查看。上述校验只核对包内一致性，核对外部留存的可信摘要见[变更影响与交接包指南](impact.md)。交接包含从首版至 V7 的历史，可能含来源原文，不应上传到公开仓库。
+
 ## 数据约定
 
 输入为 UTF-8 JSON，命令行读取上限 4 MiB。所有模板字段都需出现，不能添加评审意见、授权或其他自定义字段。编号由 1–4 位大写英文字母及 1–8 位数字组成。版本号为正整数。日期为 `YYYY-MM-DD`，区间含两端。
@@ -106,5 +119,5 @@ npm run project -- review ../pj4-demo/store PJ4 3 ../pj4-demo/pilot-v3.json
 - `tsi.project-snapshot/1` 将输入、指定工程档案、规则和执行版本、来源问题及父版哈希写入独立项目目录。`digest` 标识规范化输入与规则、执行版本，输入中含绑定的档案哈希。`hash` 覆盖整份快照正文及父版。来源摘要用原文字符串的 JSON 编码计算 SHA-256。
 - `show` 和 `view` 均先顺序核对完整项目链。缺少中间版本、输入不一致、摘要错误或规则不受支持会中止读取。相同档案执行版本还会复算档案结果。旧版结果仍按原版保留。现有本地文件系统须支持硬链接，需独立备份。哈希链不能证明没有人整体替换或截短历史，重要版本应另存可信的头版摘要。
 - [核心接口](../src/index.mjs)提供 `appendProject`、`readProject`、`listProjects`、`projectRequests`、`projectView`、`compareProjectSnapshots` 和 `projectDemo`。商用骨架沿用同一核心。未接入企业权限或真实生产记录。
-- `readLabHandoff` 与 `readPilotReview` 可按项目版本分别读取[小试交接](lab.md)和[中试工程联审](pilot.md)。历史报告保留当时的判定。跨请求变更影响分析与可追溯交接包见[后续范围](framework.md)。
+- `readLabHandoff` 与 `readPilotReview` 可按项目版本分别读取[小试交接](lab.md)和[中试工程联审](pilot.md)。历史报告保留当时的判定。`comparePilotReviews` 对照两版，`buildTransferPackage` 与 `verifyTransferPackage` 分别生成和核验[交接包](impact.md)。
 - 结果固定 `authorized: false`，人工评估和模拟人工评估均为 `null`。

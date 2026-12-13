@@ -35,14 +35,30 @@ npm run project -- diff ../pilot-demo/store PJ4 2 4
 
 Open the HTML report in a browser. In `PIL3`, find `quality_outside` for batch `LB22` and `shared_overbooked` for reservation `RS1`. Batch results are checked individually. To inspect the JSON file locally, choose **打开联审报告** in the pilot view. The browser treats local files as unverified. Rerun `review` against the original store to verify the history. Exports never overwrite an existing file.
 
+## Trace a change and verify a package
+
+Run these commands in the source directory with a fresh output folder.
+
+```sh
+npm run project -- impact-demo ../impact-demo
+npm run project -- impact ../impact-demo/store PJ4 5 6 ../impact-demo/IMP4.json
+npm run project -- impact ../impact-demo/store PJ4 6 7 ../impact-demo/IMP5.json
+npm run project -- bundle ../impact-demo/store PJ4 2 7 ../impact-demo/transfer.json
+npm run project -- verify-bundle ../impact-demo/transfer.json
+```
+
+In [IMP4](http://127.0.0.1:4196/#impact/IMP4), check `directSteps` for T2, `downstreamSteps` for T3 and `gaps.opened` for four issues. The next comparison shows four explicit passes. A missing check is never counted as resolved. In DSH, ask `tsi_chem_pilot_impact` for `{"caseId":"IMP4"}`.
+
+The transfer file includes **all project snapshots through the end version**, even records earlier than the comparison. Keep it local. Do not upload it to a model or commit it. `verify-bundle` replays the history without the original store. To check against a known copy, append the independently retained `digest` from the export receipt to the verification command. `pinned: true` confirms that match. This is an integrity check, not a digital signature or an approval.
+
 ## Install in DeepSeek Harness
 
-Install DSH and pnpm first. Check `node -v`, `npm -v`, `pnpm -v` and `dsh --help`. Use the [installation commands](../.github/README.md#install-the-plugin) for your shell. The package for this version is `tsi-chem-harness-0.1.0-alpha.19.tgz`. If you already have the trusted archive, pass its absolute path directly to `dsh plugin --profile web add` with `--offline --ignore-scripts`.
+Install DSH and pnpm first. Check `node -v`, `npm -v`, `pnpm -v` and `dsh --help`. Use the [installation commands](../.github/README.md#install-the-plugin) for your shell. The package for this version is `tsi-chem-harness-0.1.0-alpha.20.tgz`. If you already have the trusted archive, pass its absolute path directly to `dsh plugin --profile web add` with `--offline --ignore-scripts`.
 
 1. Run `dsh plugin --profile web list --depth 0` and check the package name and version.
 2. Start or restart `dsh --profile web`. If using another profile, use its name for all three commands. Offline installation does not configure a model.
 3. In a configured session ask DSH to call `tsi_chem_pilot_review` with `{"caseId":"PIL2"}`. The response should contain `NEEDS_REVIEW` and two `unresolved` items. For the full local report, run `npm run project -- pilot PIL2`.
 
-If a tool is missing, check that you installed the packed plugin into the active profile. A repository source ZIP must be extracted and packed first. The optional ORD tool requires a verified local summary. The standard set of 15 tools works without it. Use the CLI for your own fictional inputs. The DSH tool accepts only the three built-in case IDs.
+If a tool is missing, check that you installed the packed plugin into the active profile. A repository source ZIP must be extracted and packed first. The optional ORD tool requires a verified local summary. The standard set of 16 tools works without it. Use the CLI for your own fictional inputs. The pilot review tool accepts three built-in cases. The change impact tool accepts five.
 
 See the [pilot input reference](pilot.md) and [project versioning guide](projects.md) in Chinese. The examples test evidence handling. They do not predict scale-up performance, determine regulatory compliance or authorize operations.

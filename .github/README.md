@@ -16,7 +16,7 @@
   <a href="https://gitcode.com/tsiliang/TSI-Chem-Harness">GitCode</a>
 </p>
 
-**[Getting started](../docs/getting-started.en.md)** · [Install the plugin](#install-the-plugin) · [Workbench](#quick-start) · [Pilot review](../docs/pilot.md) · [Tool examples](../docs/examples.md) · [Architecture](../docs/framework.md)
+**[Getting started](../docs/getting-started.en.md)** · [Install the plugin](#install-the-plugin) · [Workbench](#quick-start) · [Pilot review](../docs/pilot.md) · [Change impact](../docs/impact.md) · [Tool examples](../docs/examples.md) · [Architecture](../docs/framework.md)
 
 ## Scope
 
@@ -24,7 +24,7 @@
 
 **Organic synthesis and fine chemicals.** The current focus is multistep synthesis and batch processes. Connect route branches and material flows to independent experiments, sample measurements, supplier records and candidate production lines. Design assumptions, planned conditions and observed results stay separate. Failed runs, conflicting evidence and checks that could not run remain visible.
 
-**Lab-to-pilot review.** Select a lab snapshot and a specific engineering dossier, then identify the site, line and review window. The review checks process transfer, equipment fit, scheduling, quality, supply and compliance evidence. It identifies missing records and links findings to their sources. When the line changes, you can replay the earlier review and compare the two decisions.
+**Lab-to-pilot review.** Select a lab snapshot and a specific engineering dossier, then identify the site, line and review window. The review checks process transfer, equipment fit, scheduling, quality, supply and compliance evidence. It identifies missing records and links findings to their sources. When a line or supplier changes, trace the affected steps downstream, check which gaps were resolved and export a transfer package for offline replay.
 
 | Task | Resources |
 | --- | --- |
@@ -32,7 +32,8 @@
 | Explore alternative routes, literature and upstream steps | [Route planning](../docs/planning.md) · [Engineering review](../docs/engineering.md) |
 | Define a route, compare lab batches and trace failures | [Lab guide](../docs/lab.md) · [Route template](../templates/lab.json) |
 | Import an engineering dossier and compare supplier or line changes | [Excel template](../templates/template.xlsx) · [Import guide](../docs/intake.md) · [Revisions](../docs/revisions.md) |
-| Review candidate lines, shared resources and compliance records | [Pilot review](../docs/pilot.md) · [Scheduling](../docs/lineage.md) |
+| Review candidate lines, shared resources and compliance records | [Pilot review](../docs/pilot.md) · [Change impact](../docs/impact.md) · [Scheduling](../docs/lineage.md) |
+| Trace supplier changes and verify a transfer package | [Change impact](../docs/impact.md) · [Supplier example](http://127.0.0.1:4196/#impact/IMP4) |
 | Locate source records and revisit open issues | [Knowledge base](../docs/knowledge.md) · [Evidence links](../docs/knowledge-links.md) · [Change review](../docs/change.md) |
 
 ## Quick start
@@ -53,9 +54,11 @@ Open the [pilot review](http://127.0.0.1:4196/#pilot/PIL1) and switch between th
 | [PIL2](http://127.0.0.1:4196/#pilot/PIL2) | `NEEDS_REVIEW` | An inspection record was withdrawn. Only a receipt is available for the installation review. |
 | [PIL3](http://127.0.0.1:4196/#pilot/PIL3) | `CONFLICT` | A site change exposes conflicts in equipment capacity, shared load, batch results and risk documentation. |
 
+Open [change impact](http://127.0.0.1:4196/#impact/IMP4) and switch from IMP4 to IMP5. A supplier change affects T2 directly and T3 through its inputs. T1 retains its evidence. The second view shows how new records resolved four gaps.
+
 ## Install the plugin
 
-To use [DeepSeek Harness](https://www.deepseek.com/harness/) (DSH), also install pnpm and DSH. Version `0.1.0-alpha.19` was tested with DSH `0.2.2-rc.5`. Open a second terminal in the repository directory and select your shell to install the package into the `web` profile.
+To use [DeepSeek Harness](https://www.deepseek.com/harness/) (DSH), also install pnpm and DSH. Version `0.1.0-alpha.20` was tested with DSH `0.2.2-rc.5`. Open a second terminal in the repository directory and select your shell to install the package into the `web` profile.
 
 **Windows PowerShell**
 
@@ -76,7 +79,7 @@ Run `dsh plugin --profile web list --depth 0` and check for `tsi-chem-harness`. 
 
 > Call `tsi_chem_pilot_review` for `PIL2`. Which two items need review after the line change? List their source references.
 
-The plugin registers 15 read-only tools by default and 16 with the verified [ORD summary](../docs/ord.md). See [installation troubleshooting](../docs/getting-started.en.md) and [tool parameters](../docs/examples.md).
+The plugin registers 16 read-only tools by default and 17 with the verified [ORD summary](../docs/ord.md). See [installation troubleshooting](../docs/getting-started.en.md) and [tool parameters](../docs/examples.md).
 
 ## Boundaries and development
 

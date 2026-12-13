@@ -24,6 +24,8 @@ export { appendProject, readProject, listProjects, projectView, projectRequests,
 export { projectDemo } from './project.mjs'
 export { readLabHandoff } from './core/projects.mjs'
 export { readPilotReview } from './core/projects.mjs'
+export { impactCaseIds, impactDemo, impactBrief, comparePilotReviews } from './impact.mjs'
+export { buildTransferPackage, verifyTransferPackage } from './core/transfer-package.mjs'
 export { pilotCaseIds, pilotScopeKey, pilotDemo, pilotBrief } from './pilot.mjs'
 export { reviewLab, labCaseIds, labDemo, labBrief } from './lab.mjs'
 export { reviewRoles, reviewScopes } from './core/review-scope.mjs'

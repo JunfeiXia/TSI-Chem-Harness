@@ -23,9 +23,12 @@
 | [项目快照](projects.md) | `tsi_chem_project_snapshot` | `{"version":2}` |
 | [小试比较与研发交接](lab.md) | `tsi_chem_lab_handoff` | `{"caseId":"LAB1"}` |
 | [中试工程联审](pilot.md) | `tsi_chem_pilot_review` | `{"caseId":"PIL1"}` |
+| [中试变更影响](impact.md) | `tsi_chem_pilot_impact` | `{"caseId":"IMP1"}` |
 | [选配 ORD 摘要](ord.md) | `tsi_chem_review_ord` | `{}` |
 
-前三个工具使用各自的固定场景。路线工具提供四个目标，档案版本比较支持 R1 至 R5 中两个不同的版本。公开案例编号为 K001–K072、T001–T054、LAB1–LAB3 和 PIL1–PIL3。默认加载前 15 个工具，最后一个需要经校验的 ORD 摘要。
+前三个工具使用各自的固定场景。路线工具提供四个目标，档案版本比较支持 R1 至 R5 中两个不同的版本。公开案例编号为 K001–K072、T001–T054、LAB1–LAB3、PIL1–PIL3 和 IMP1–IMP5。默认加载前 16 个工具，最后一个需要经校验的 ORD 摘要。
+
+**换线、跨厂或换供应商后，哪些证据还能沿用？** 对照虚构项目 `PJ4` 的相邻版本。`IMP1` 展示换线后的缺证，`IMP2` 展示跨厂冲突，`IMP3` 展示冲突解除。在 `IMP4` 中，换供应商直接影响 `T2`（`directSteps`），沿物料关系影响 `T3`（`downstreamSteps`），独立工序 `T1` 不受影响。新增的 4 项缺口在 `IMP5` 补证后解除。用 `evidence` 核对沿用、更新、失效和待复核的数量。`issues` 保留缺口前后状态和证据编号。检查项消失（`removed`）不能计为已解决（`resolved`）。工具仅接受公开编号，自选版本请按[中试变更指南](impact.md)在本地比较。
 
 **小试资料能否支持这次中试评审？** 先核对项目、场地、产线、小试和档案版本，再看 `domains` 中的工艺交接、设备、排程、质量、合规和供应结论。`PIL1` 材料可提审。`PIL2` 的设备证据待核，合规材料仅有回执。`PIL3` 的设备、排程、质量和合规均有冲突。通过 `unresolved` 查看原因和证据编号。工具仅读取三个公开摘要。自己的虚构项目请按[中试联审指南](pilot.md)在本地处理。
 
@@ -39,6 +42,7 @@
 
 | 入口 | 操作 | 观察结果 |
 | --- | --- | --- |
+| [中试变更影响](http://127.0.0.1:4196/#impact/IMP1) | 从换线切换到换供应商，再查看补证 | 直接变化如何影响下游工序，哪些证据需要重核 |
 | [中试工程联审](http://127.0.0.1:4196/#pilot/PIL1) | 核对小试依据和目标产线，逐项查看工程证据 | 哪些检查仍缺资料，哪些记录存在冲突 |
 | [小试比较](http://127.0.0.1:4196/#lab/LAB1) | 打开分支合并路线，核对失败批次和方法版本不符的记录 | 哪些独立批次参与比较，交接时还需说明什么 |
 | [项目快照](http://127.0.0.1:4196/#project/2) | 查看 PJ1 第 2 版，切换到第 3 版核对补证 | 换线后哪些来源已撤回，哪些研发活动仍有记录 |
@@ -61,6 +65,7 @@ npm run scaleup -- combined
 npm run lineage -- overdraw
 npm run project -- lab LAB1
 npm run project -- pilot PIL1
+npm run project -- impact-case IMP1
 npm run rank -- T038
 npm run knowledge -- EQ-05 equipment
 npm run benchmark

@@ -13,7 +13,7 @@ test('README navigation and both TSILIANG wordmarks are available locally', () =
   for (const target of ['https://www.tsiliang.com/', 'https://github.com/JunfeiXia/TSI-Chem-Harness',
     'https://gitcode.com/tsiliang/TSI-Chem-Harness']) assert.ok(readme.includes('href="' + target + '"'))
   assert.ok(readme.includes('](docs/getting-started.md)'))
-  for (const path of ['README.md', '.github/README.md', 'docs/pilot.md', 'docs/getting-started.en.md', 'docs/getting-started.md', 'docs/examples.md', 'docs/framework.md', 'docs/projects.md', 'docs/lab.md']) {
+  for (const path of ['README.md', '.github/README.md', 'docs/impact.md', 'docs/pilot.md', 'docs/getting-started.en.md', 'docs/getting-started.md', 'docs/examples.md', 'docs/framework.md', 'docs/projects.md', 'docs/lab.md']) {
     for (const [,link] of read(path).matchAll(/\]\(([^)]+)\)/g)) {
       if (!/^(https?:|#)/.test(link)) assert.ok(statSync(new URL(link, url(path))).isFile(), link)
     }
@@ -36,7 +36,7 @@ test('both repository landing pages offer the other language and the same plugin
     ['.github/README.md', '../README.md', '../docs/getting-started.en.md']
   ]) {
     const page = read(path)
-    for (const text of ['href="' + other + '"', '](' + guide + ')', version, 'tsi_chem_pilot_review',
+    for (const text of ['href="' + other + '"', '](' + guide + ')', version, 'tsi_chem_pilot_review', 'IMP4', 'IMP5', 'docs/impact.md',
       'https://www.tsiliang.com/', 'https://github.com/JunfeiXia/TSI-Chem-Harness',
       'https://gitcode.com/tsiliang/TSI-Chem-Harness', 'PIL1', 'PIL2', 'PIL3',
       'dsh plugin --profile web add "$tgz" --offline --ignore-scripts',
@@ -61,6 +61,15 @@ test('public tool examples and walkthroughs match the installed tool contract', 
     assert.ok(tools.has(name),name)
     const r = await tools.get(name).execute(params,{signal})
     assert.equal(r.authorized,false,name)
+    if (name === 'tsi_chem_pilot_impact') {
+      assert.equal(r.caseId, 'IMP1')
+      const changed = await tools.get(name).execute({caseId:'IMP4'}, {signal})
+      const fixed = await tools.get(name).execute({caseId:'IMP5'}, {signal})
+      assert.deepEqual(changed.directSteps, ['T2'])
+      assert.deepEqual(changed.downstreamSteps, ['T3'])
+      assert.equal(changed.gaps.opened, 4)
+      assert.equal(fixed.gaps.resolved, 4)
+    }
     if (name === 'tsi_chem_pilot_review') {
       assert.equal(r.status, 'REVIEWABLE')
       const changed = await tools.get(name).execute({caseId:'PIL2'},{signal})

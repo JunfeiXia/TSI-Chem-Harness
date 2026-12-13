@@ -2,7 +2,7 @@
 'use strict'
 
 const byId = id => document.getElementById(id)
-const { version, catalog, reports, plans, diagrams, engineering, verification, revisions, batch, project, labs, pilots, pilotReasons,
+const { version, catalog, reports, plans, diagrams, engineering, verification, revisions, batch, project, labs, pilots, pilotReasons, impacts,
   liveAssist, trial, knowledge, strategySnapshot, stressSnapshot, focusSnapshot, performanceSnapshot } = JSON.parse(byId('data').textContent)
 const token = document.querySelector('meta[name=tsi-token]').content
 const { targets } = catalog
@@ -89,12 +89,13 @@ function show(title, content, wide = false) {
 function render() {
   load()
   byId('header').innerHTML = `<div class="wrap bar"><div class="brand">${logo}TSI Chem</div>
-    <nav>${Object.entries(nav).map(([k, v]) => `<button data-act="page/${k}" aria-current="${(['lab','pilot'].includes(state.page) ? 'project' : state.page) === k}">${icon(k)}${v}</button>`).join('')}</nav>
-    <div class="row"><small class="local"><i></i>${token ? '本机服务' : '离线版'}</small><button class="dark" data-act="export">${icon('export')}${({ project: '导出项目视图', lab: '导出交接材料', pilot: '导出联审报告' })[state.page] ?? '导出报告'}</button></div></div>`
+    <nav>${Object.entries(nav).map(([k, v]) => `<button data-act="page/${k}" aria-current="${(['lab','pilot','impact'].includes(state.page) ? 'project' : state.page) === k}">${icon(k)}${v}</button>`).join('')}</nav>
+    <div class="row"><small class="local"><i></i>${token ? '本机服务' : '离线版'}</small><button class="dark" data-act="export">${icon('export')}${({ project: '导出项目视图', lab: '导出交接材料', pilot: '导出联审报告', impact: '导出影响报告' })[state.page] ?? '导出报告'}</button></div></div>`
   const extra = state.page === 'routes' ? '' : `<select aria-label="当前路线" id="routeSelect">${report.routes.map(r => `<option value="${r.id}" ${r === route ? 'selected' : ''}>路线 ${r.id} · ${r.name}</option>`).join('')}</select>`
   byId('main').innerHTML = state.page === 'project' ? `<div class="wrap project">${projectPanel()}</div>` :
     state.page === 'lab' ? `<div class="wrap lab">${labPanel()}</div>` :
     state.page === 'pilot' ? `<div class="wrap pilot">${pilotPanel()}</div>` :
+    state.page === 'impact' ? `<div class="wrap impact">${impactPanel()}</div>` :
     state.page === 'knowledge' ? `<div class="wrap">${knowledgePage()}</div>` :
     state.page === 'trial' ? '<div class="wrap" id="trial-app"></div>' :
     state.page === 'batch' ? `<div class="wrap">${batchPanel()}</div>` :
@@ -115,7 +116,9 @@ function render() {
     const active = byId('main').querySelector?.('.batch-row[aria-pressed=true]')
     if (active) active.parentElement.scrollTop = active.offsetTop - active.clientHeight
   }
-  const notice = state.page === 'pilot'
+  const notice = state.page === 'impact'
+    ? '按虚构项目的历史快照对照，不自动改写原报告，也不授予中试或生产权限。'
+    : state.page === 'pilot'
     ? '仅核对虚构工程材料，不授予中试或生产权限。'
     : state.page === 'lab'
     ? '虚构小试数据仅供研发交接。材料汇编不授予中试或生产权限。'
@@ -364,6 +367,7 @@ async function match(event) {
 function download() {
   if (state.page === 'lab') return labAction('export')
   if (state.page === 'pilot') return pilotAction('export')
+  if (state.page === 'impact') return impactAction('export')
   if (state.page === 'project') return projectAction('export')
   if (state.page === 'knowledge') return knowledgeAction('export')
   if (state.page === 'trial') {
@@ -423,7 +427,7 @@ async function act(action) {
     case 'case': if (Object.hasOwn(verification, value)) state.caseId = value; break
     case 'proof': return showVerificationProof(value)
     case 'evidence': return engineeringEvidence(value)
-    case 'impact': return engineeringImpact()
+    case 'impact': return value ? impactAction(value) : engineeringImpact()
     case 'supply': state.supply = value; state.step = null; break
     case 'card': return cardDetail(value)
     case 'weights': return show('评分说明', `<p>仅对五个领域检查全部覆盖的候选排序。未覆盖或存在冲突时保留原始指标，比较分为空。</p>
@@ -443,6 +447,7 @@ async function act(action) {
     case 'page':
       if (state.page === 'lab') clearLab()
       if (state.page === 'pilot') clearPilot()
+      if (state.page === 'impact') clearImpact()
       if (state.page === 'project' && value !== 'project') clearProject()
       if (state.page === 'versions') clearComparison()
       state.page = value
@@ -474,6 +479,8 @@ document.addEventListener('change', event => {
   if (id === 'lab-file') return loadLab(event.target.files[0])
   if (id === 'pilot-file') return loadPilot(event.target.files[0])
   if (id === 'pilot-case') return pilotAction('case:' + value)
+  if (id === 'impact-file') return loadImpact(event.target.files[0])
+  if (['impact-case','impact-kind'].includes(id)) return impactAction(id.slice(7) + ':' + value)
   if (id === 'lab-case' || id === 'lab-sample' || id === 'lab-step') return labAction(id.slice(4) + ':' + value)
   if (id === 'project-file') return loadProject(event.target.files[0])
   if (id === 'project-base' || id === 'project-version') return projectSelect(id, value)
@@ -505,6 +512,11 @@ document.addEventListener('submit', event => {
 // stay out of addresses, referrers and exported reports.
 function openBookmark() {
   const [page, id, key, supply, change, site] = location.hash.slice(1).split('/')
+  if (page === 'impact') {
+    state.page = page
+    if (Object.hasOwn(impacts, id)) clearImpact(id)
+    return
+  }
   if (page === 'pilot') {
     state.page = page
     if (Object.hasOwn(pilots, id)) clearPilot(id)
@@ -568,7 +580,8 @@ function openBookmark() {
 // A browser may retain a page in its back/forward cache. Drop both local
 // results and in-flight reads before the page can be restored.
 window.addEventListener('pagehide', () => {
-  const views = [[projectSelection, clearProject], [labSelection, clearLab], [pilotSelection, clearPilot]]
+  const views = [[projectSelection, clearProject], [labSelection, clearLab],
+    [pilotSelection, clearPilot], [impactSelection, clearImpact]]
   if (!views.some(([view]) => view.local || view.pending)) return
   for (const [, clear] of views) clear()
   render()
@@ -577,6 +590,7 @@ window.addEventListener('hashchange', () => {
   if (dialog.open) dialog.close()
   if (state.page === 'lab') clearLab()
   if (state.page === 'pilot') clearPilot()
+  if (state.page === 'impact') clearImpact()
   if (state.page === 'project') clearProject()
   clearComparison()
   state.page = 'routes'
