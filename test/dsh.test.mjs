@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { apply, createHarness, inject, name } from '../src/dsh/index.mjs'
 import { changeSummary } from '../src/change.mjs'
+import { projectDemo } from '../src/project.mjs'
 import { challengeIds } from '../src/batch.mjs'
 import { trialIds } from '../src/trial.mjs'
 import { assistChange } from '../src/core/assistant.mjs'
@@ -22,7 +23,7 @@ const lineageCases = ['baseline', 'overdraw', 'merge-mismatch', 'recycle-gap', '
 const demoNames = ['tsi_chem_review_demo', 'tsi_chem_review_scaleup', 'tsi_chem_review_lineage',
   'tsi_chem_compare_routes', 'tsi_chem_plan_routes', 'tsi_chem_review_engineering', 'tsi_chem_verify_dossier',
   'tsi_chem_compare_revisions', 'tsi_chem_review_change', 'tsi_chem_assist_change',
-  'tsi_chem_rank_evidence', 'tsi_chem_search_knowledge']
+  'tsi_chem_rank_evidence', 'tsi_chem_search_knowledge', 'tsi_chem_project_snapshot']
 const active = { signal: new AbortController().signal }
 
 function mount(summaryPath) {
@@ -480,6 +481,50 @@ test('change summaries reject local inputs, identities, votes and closure comman
     await assert.rejects(tool.execute(args, active), {
       name: 'TypeError', message: 'Expected a built-in change scenario.',
     })
+  }
+  await assert.rejects(tool.execute(valid, { signal: AbortSignal.abort() }), { name: 'AbortError' })
+})
+
+test('project tool returns the selected PJ1 summary with no local dossier or evaluation data', async () => {
+  const tool = registeredTool(12)
+  assert.deepEqual(tool.parameters, {
+    type: 'object', additionalProperties: false, required: ['version'],
+    properties: { version: { type: 'integer', enum: [1, 2, 3] } },
+  })
+  const { schema } = tool.output
+  assert.equal(schema.additionalProperties, false)
+  assert.equal(schema.properties.projectId.const, 'PJ1')
+  const { snapshots } = structuredClone(projectDemo())
+  assert.deepEqual(snapshots.map(s => s.version), [1, 2, 3])
+  for (const snapshot of snapshots) {
+    const args = Object.freeze({ version: snapshot.version })
+    const value = await tool.execute(args, active)
+    assert.deepEqual(value, snapshot)
+    assert.equal(value.contract, 'tsi.project-summary/1')
+    assert.equal(value.synthetic, true)
+    assert.equal(value.authorized, false)
+    assert.equal(value.humanEvaluation, null)
+    assert.equal(value.simulatedReview, null)
+    assert.deepEqual(Object.keys(value).sort(), [...schema.required].sort())
+    assert.ok(value.sources.every(source => !Object.hasOwn(source, 'content')))
+    assert.deepEqual(Object.keys(value.request.dossier).sort(), ['hash', 'id', 'version'])
+    assert.deepEqual(JSON.parse(tool.output.render(args, value)[0].text), value)
+    value.activities.length = 0
+    assert.deepEqual(await tool.execute(args, active), snapshot)
+  }
+})
+
+test('project tool refuses local paths, user projects, writes and malformed versions before dispatch', async () => {
+  const tool = registeredTool(12)
+  const valid = { version: 1 }
+  const trap = () => assert.fail('executed caller code')
+  for (const args of [null, [], {}, '1', Object.create(valid), Object.assign(Object.create({}), valid),
+    new Proxy(valid, { getPrototypeOf: trap }), Object.defineProperty({}, 'version', { get: trap, enumerable: true }),
+    Object.defineProperty({}, 'version', { value: 1 }), { ...valid, [Symbol('secret')]: true },
+    ...['1', 'secret', 0, 4, 1.5, true, [1], null, undefined, NaN].map(version => ({ version })),
+    ...['projectId', 'store', 'path', 'input', 'parent', 'authorized', 'save', 'humanEvaluation', 'simulatedReview']
+      .map(key => ({ ...valid, [key]: 'secret' }))]) {
+    await assert.rejects(tool.execute(args, active), { name: 'TypeError', message: 'Expected a public project version.' })
   }
   await assert.rejects(tool.execute(valid, { signal: AbortSignal.abort() }), { name: 'AbortError' })
 })

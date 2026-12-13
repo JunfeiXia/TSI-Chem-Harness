@@ -8,6 +8,8 @@ import { fileURLToPath } from 'node:url'
 const cwd = fileURLToPath(new URL('../', import.meta.url))
 process.chdir(cwd)
 const dist = [
+  'docs/projects.md', 'templates/project.json', 'src/project-cli.mjs', 'src/project.mjs',
+  'src/core/project-model.mjs', 'src/core/projects.mjs', 'src/workbench/project-ui.js', 'src/workbench/project.css',
   'docs/getting-started.md', 'docs/examples.md', 'docs/framework.md',
   'docs/brand/tsiliang-wordmark-on-black-v1.2-BW.svg', 'docs/brand/tsiliang-wordmark-on-white-v1.2-BW.svg',
   'LICENSE', 'README.md', 'THIRD_PARTY.md', 'docs/architecture.md', 'docs/ord.md', 'package.json',
@@ -65,7 +67,7 @@ const dist = [
 ]
 const repo = [...dist, '.gitattributes', '.gitignore', '.github/workflows/ci.yml',
   'test/performance.test.mjs', 'tools/evaluation/performance.mjs', 'test/knowledge-links.test.mjs', 'test/focus.test.mjs',
-  'test/readme.test.mjs', 'test/auto-benchmark.test.mjs',
+  'test/projects.test.mjs', 'test/project-ui.test.mjs', 'test/readme.test.mjs', 'test/auto-benchmark.test.mjs',
   'test/strategies.test.mjs', 'test/stress.test.mjs', 'tools/evaluation/stress.mjs',
   'tools/evaluation/ranking.mjs', 'test/ranking.test.mjs', 'test/ranking-eval.test.mjs', 'test/knowledge.test.mjs',
   'package-lock.json', 'scripts/check-distribution.mjs', 'test/core.test.mjs', 'test/dsh.test.mjs',

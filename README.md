@@ -22,7 +22,7 @@
 
 ## 安装插件
 
-准备 Git、Node.js 24.x（至少 24.9）、npm、pnpm 和 [DeepSeek Harness](https://www.deepseek.com/harness/zh/)（DSH）。本版 `0.1.0-alpha.16` 在 DSH `0.2.2-rc.5` 上验证。插件从源码打包安装。
+准备 Git、Node.js 24.x（至少 24.9）、npm、pnpm 和 [DeepSeek Harness](https://www.deepseek.com/harness/zh/)（DSH）。本版 `0.1.0-alpha.17` 在 DSH `0.2.2-rc.5` 上验证。插件从源码打包安装。
 
 ```sh
 git clone https://github.com/JunfeiXia/TSI-Chem-Harness.git
@@ -54,7 +54,7 @@ dsh plugin --profile web add "$PWD/$pkg" --offline --ignore-scripts
 
 > 请调用 `tsi_chem_rank_evidence`，用案例 `T038` 找出最先要核对的工序和两份设备原件，并解释哪些证据需要重查。
 
-预期状态为 `NEEDS_REVIEW`。工序 `T2` 排在首位，指向设备能力证明 `C2` 和检验记录 `D2`。默认提供 12 个只读工具，配置 [ORD 摘要](docs/ord.md)后共 13 个。
+预期状态为 `NEEDS_REVIEW`。工序 `T2` 排在首位，指向设备能力证明 `C2` 和检验记录 `D2`。默认提供 13 个只读工具，配置 [ORD 摘要](docs/ord.md)后共 14 个。
 
 **只想先看效果？** 在仓库根目录运行 `npm run workbench`，打开 [T038 设备核对](http://127.0.0.1:4196/#knowledge/T038)。内置案例可离线使用，无需安装 DSH 或配置模型密钥。
 
@@ -62,6 +62,7 @@ dsh plugin --profile web add "$PWD/$pkg" --offline --ignore-scripts
 
 | 你想解决的问题 | 从这里开始 |
 | --- | --- |
+| 如何建项目、记录研发活动、回看换线前后的证据？ | [项目上手与快照](docs/projects.md) · [项目模板](templates/project.json) · [工作台示例](http://127.0.0.1:4196/#project/2) |
 | 路线有哪些上游步骤，哪些证据支持选择？ | [路线规划](docs/planning.md) · [工程联动](docs/engineering.md) |
 | 小试到中试有哪些缺口，资源是否冲突？ | [工艺交接](docs/scaleup.md) · [批次与排程](docs/lineage.md) |
 | 怎样导入工程档案、比较换商前后差异？ | [样例表格](templates/example.xlsx) · [填写说明](docs/intake.md) · [版本对照](docs/revisions.md) |

@@ -55,12 +55,20 @@ function readFile(path) {
 
 function checkRecord(text, id, version, previous) {
   const record = JSON.parse(text)
+  if (encode(record) !== text || record.parent !== (previous?.hash ?? null)) throw new Error('Invalid revision')
+  if (previous) compatible(previous.report, record.report)
+  return verifyRevision(record, id, version)
+}
+
+// Check an embedded revision without requiring access to the original store.
+// Its complete external chain is verified when the revision is selected.
+export function verifyRevision(record, id, version) {
   const { hash, ...body } = record
   const { report, engine, recordedAt } = record
   const { digest, ...review } = report
   const scope = report.tables.scope[0]
-  if (encode(record) !== text || body.contract !== contract || body.version !== version ||
-      body.parent !== (previous?.hash ?? null) || fingerprint(body) !== hash ||
+  if (body.contract !== contract || body.version !== version ||
+      (version === 1 ? body.parent !== null : !validHash(body.parent)) || fingerprint(body) !== hash ||
       typeof engine !== 'string' || !engine || new Date(recordedAt).toISOString() !== recordedAt ||
       body.dossierId !== id || report.dossierId !== id || scope.dossierId !== id ||
       body.synthetic !== report.synthetic || report.synthetic !== (scope.kind === 'synthetic') ||
@@ -68,7 +76,6 @@ function checkRecord(text, id, version, previous) {
       report.contract !== 'tsi.dossier/1' || digest !== body.digest || digest !== fingerprint(review)) {
     throw new Error('Invalid revision')
   }
-  if (previous) compatible(previous.report, report)
   // Preserve historical verdicts rather than silently reassessing them under
   // a newer engine. Same-version reads also check the deterministic replay.
   if (engine === pkg.version && reviewDossier({ contract: schema.contract, tables: report.tables }).digest !== digest) {
@@ -164,18 +171,23 @@ export function withDossierWrite(root, id, operation) {
 // Private storage primitives reused by the change journal, not part of the package API.
 export const journal = { directory, filename, readFile, publish, encode, validId, validHash }
 
+export function buildRevision(report, head, recordedAt) {
+  const { dossierId, synthetic, status, digest } = report
+  const body = { contract, version: (head?.version ?? 0) + 1, parent: head?.hash ?? null, digest, dossierId, synthetic,
+    authorized: false, engine: pkg.version, recordedAt, status, report }
+  return { ...body, hash: fingerprint(body) }
+}
+
 export function appendRevision(root, input, parent) {
   if (parent !== null && !validHash(parent)) throw new TypeError('Expected explicit parent hash or null')
   const report = reviewDossier(input)
-  const { dossierId, synthetic, status, digest } = report
+  const { dossierId, digest } = report
   function append() {
     const { base, dir, head } = history(root, dossierId)
     if (parent !== (head?.hash ?? null)) throw new Error('Stale revision parent')
     if (head) compatible(head.report, report)
     if (digest === head?.digest) return { created: false, revision: head }
-    const body = { contract, version: (head?.version ?? 0) + 1, parent, digest, dossierId, synthetic,
-      authorized: false, engine: pkg.version, recordedAt: new Date().toISOString(), status, report }
-    const revision = { ...body, hash: fingerprint(body) }
+    const revision = buildRevision(report, head, new Date().toISOString())
     publish(base, dir, revision)
     return { created: true, revision }
   }

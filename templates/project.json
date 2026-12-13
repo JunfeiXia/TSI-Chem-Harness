@@ -1,0 +1,55 @@
+{
+  "contract": "tsi.project/1",
+  "synthetic": true,
+  "project": {
+    "id": "PJ2",
+    "name": "青岚材料研发",
+    "owner": "O2",
+    "product": "M2",
+    "purpose": "比较小试记录并准备中试评审资料",
+    "state": "active"
+  },
+  "request": {
+    "id": "RQ1",
+    "stage": "route",
+    "operator": "O2",
+    "contractor": null,
+    "asOf": "2026-10-15",
+    "spec": "Q2",
+    "scale": { "amount": "20", "unit": "g" },
+    "route": "R2",
+    "routeVersion": 1,
+    "process": "P2",
+    "processVersion": 1,
+    "site": "S2",
+    "line": "L1",
+    "start": "2026-11-01",
+    "end": "2026-11-03",
+    "dossier": null
+  },
+  "sources": [
+    {
+      "id": "SR1",
+      "version": 1,
+      "kind": "literature",
+      "locator": "虚构资料二 · 表一",
+      "content": "两条候选路线的记录使用同一检测方法。",
+      "uses": ["design"],
+      "from": "2026-01-01",
+      "until": "2026-12-31",
+      "withdrawnOn": null
+    }
+  ],
+  "activities": [
+    {
+      "id": "AC1",
+      "phase": "design",
+      "on": "2026-10-14",
+      "step": null,
+      "batch": null,
+      "outcome": "hypothesis",
+      "note": "待验证两条候选路线的样品是否可比",
+      "sources": ["SR1"]
+    }
+  ]
+}

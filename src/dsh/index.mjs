@@ -4,6 +4,8 @@ import { registerEvidence } from './evidence.mjs'
 import { createHash } from 'node:crypto'
 import { closeSync, constants, fstatSync, lstatSync, openSync, readSync } from 'node:fs'
 import { isAbsolute } from 'node:path'
+import { types } from 'node:util'
+import { projectDemo } from '../project.mjs'
 import { changeScenarios, changeSummary } from '../change.mjs'
 import { challengeIds } from '../batch.mjs'
 import { assistChange } from '../core/assistant.mjs'
@@ -157,13 +159,13 @@ function enumProperties(choices) {
 }
 
 function parseRouteArgs(args, choices = routeChoices, required = 'targetId') {
-  if (!args || typeof args !== 'object' || Array.isArray(args) ||
+  if (!args || typeof args !== 'object' || types.isProxy(args) || Array.isArray(args) ||
       ![Object.prototype, null].includes(Object.getPrototypeOf(args))) return
   const inputs = {}
   for (const key of Reflect.ownKeys(args)) {
-    const value = Object.getOwnPropertyDescriptor(args, key)?.value
-    if (!Object.hasOwn(choices, key) || !choices[key].includes(value)) return
-    inputs[key] = value
+    const field = Object.getOwnPropertyDescriptor(args, key)
+    if (!field?.enumerable || !Object.hasOwn(choices, key) || !choices[key].includes(field.value)) return
+    inputs[key] = field.value
   }
   if (Object.hasOwn(inputs, required)) return inputs
 }
@@ -492,6 +494,58 @@ function registerAssist(ctx) {
   })
 }
 
+// Keep the local project store outside the host. A version selects exactly
+// one public summary shared by the CLI and workbench.
+function registerProject(ctx) {
+  const choices = { version: [1, 2, 3] }
+  const version = { type: 'integer', enum: [...choices.version] }
+  const string = { type: 'string' }
+  const strings = { type: 'array', items: string }
+  const integer = { type: 'integer' }
+  const projectId = { type: 'string', const: 'PJ1' }
+  const blank = { type: 'null' }
+  const rows = fields => ({ type: 'array', items: closed(fields) })
+  ctx.tools.register({
+    name: 'tsi_chem_project_snapshot',
+    description: 'Read one public fictional project PJ1 snapshot. Version 1 is the baseline, 2 changes line and withdraws a source, 3 adds evidence. No access to local projects or authorization.',
+    parameters: closed({ version }),
+    output: {
+      schema: closed({
+        contract: { type: 'string', const: 'tsi.project-summary/1' }, projectId, version,
+        hash: string, parent: { description: 'Previous snapshot hash or null for version 1.' },
+        digest: string, recordedAt: string, engine: string, policy: string,
+        synthetic: { type: 'boolean', const: true }, authorized: { type: 'boolean', const: false },
+        humanEvaluation: blank, simulatedReview: blank,
+        project: closed({ id: projectId, name: string, owner: string, product: string, purpose: string, state: string }),
+        request: closed({
+          id: string, stage: string, operator: string, contractor: { description: 'Contractor ID or null.' },
+          asOf: string, spec: string, scale: closed({ amount: string, unit: string }),
+          route: string, routeVersion: integer, process: string, processVersion: integer,
+          site: string, line: string, start: string, end: string,
+          dossier: closed({ id: string, version: integer, hash: string }),
+        }),
+        activities: rows({
+          id: string, phase: string, on: string, step: { description: 'Step ID or null.' },
+          batch: { description: 'Batch ID or null.' }, outcome: string, note: string, sources: strings,
+        }),
+        sources: rows({
+          id: string, version: integer, kind: string, locator: string, digest: string, uses: strings,
+          from: string, until: string, withdrawnOn: { description: 'Source withdrawal date or null.' },
+        }),
+        dossierStatus: reviewStatus, changes: strings,
+        gaps: rows({ activity: string, source: string, reason: string }),
+      }),
+      render(_args, value) { return [{ type: 'text', text: JSON.stringify(value) }] },
+    },
+    async execute(args, exec) {
+      exec.signal.throwIfAborted()
+      const selected = parseRouteArgs(args, choices, 'version')
+      if (!selected) throw new TypeError('Expected a public project version.')
+      return projectDemo().snapshots[selected.version - 1]
+    },
+  })
+}
+
 export function apply(ctx) {
   registerDemo(ctx, 'tsi_chem_review_demo',
     'Review one built-in synthetic chemistry dossier. Read-only demo, never an operational approval. No user data or paths accepted.',
@@ -512,5 +566,6 @@ export function apply(ctx) {
   registerChange(ctx)
   registerAssist(ctx)
   registerEvidence(ctx)
+  registerProject(ctx)
   registerSummary(ctx, process.env.TSI_ORD_SUMMARY)
 }

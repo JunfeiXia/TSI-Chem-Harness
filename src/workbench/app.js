@@ -2,11 +2,11 @@
 'use strict'
 
 const byId = id => document.getElementById(id)
-const { version, catalog, reports, plans, diagrams, engineering, verification, revisions, batch,
+const { version, catalog, reports, plans, diagrams, engineering, verification, revisions, batch, project,
   liveAssist, trial, knowledge, strategySnapshot, stressSnapshot, focusSnapshot, performanceSnapshot } = JSON.parse(byId('data').textContent)
 const token = document.querySelector('meta[name=tsi-token]').content
 const { targets } = catalog
-const nav = { routes: '路线比较', plan: '多步规划', engineering: '联动评审', verification: '档案核查',
+const nav = { project: '研发项目', routes: '路线比较', plan: '多步规划', engineering: '联动评审', verification: '档案核查',
   versions: '版本对照', moc: '变更评审', batch: '批量验证', trial: '自动评测', knowledge: '知识库', lineage: '批次谱系', schedule: '设备排程', compliance: '合规评审', library: '证据库' }
 const domains = { handoff: '工艺交接', equipment: '设备适配', compliance: '合规评审', lineage: '批次谱系', schedule: '设备排程' }
 const labels = { REVIEWABLE: '可提审', NEEDS_REVIEW: '待复核', CONFLICT: '有冲突', PASS: '已覆盖', BLOCK: '有冲突', UNKNOWN: '待复核', CONDITIONAL: '部分覆盖' }
@@ -19,6 +19,7 @@ const kinds = { structure: '结构', experiment: '小试', process: '工艺', qu
 const names = { BA: 'Benzyl acetate', EB: 'Ethyl benzoate', MS: 'Methyl salicylate', PA: '2-Phenylethyl acetate' }
 const operations = { split: '分流', merge: '合批', rework: '返工', recover: '回收' }
 const icons = {
+  project: 'M3 6V4h7l2 3h9v13H3V6zM7 12h10M7 16h6',
   batch: 'M4 19h16M6 16v-4m6 4V5m6 11V8',
   trial: 'M6 4h12v16H6zM9 9h6m-6 5 2 2 4-4',
   knowledge: 'M4 4v16m5-14v14m4-16 6 16',
@@ -89,9 +90,10 @@ function render() {
   load()
   byId('header').innerHTML = `<div class="wrap bar"><div class="brand">${logo}TSI Chem</div>
     <nav>${Object.entries(nav).map(([k, v]) => `<button data-act="page/${k}" aria-current="${state.page === k}">${icon(k)}${v}</button>`).join('')}</nav>
-    <div class="row"><small class="local"><i></i>${token ? '本机服务' : '离线版'}</small><button class="dark" data-act="export">${icon('export')}导出报告</button></div></div>`
+    <div class="row"><small class="local"><i></i>${token ? '本机服务' : '离线版'}</small><button class="dark" data-act="export">${icon('export')}${state.page === 'project' ? '导出项目视图' : '导出报告'}</button></div></div>`
   const extra = state.page === 'routes' ? '' : `<select aria-label="当前路线" id="routeSelect">${report.routes.map(r => `<option value="${r.id}" ${r === route ? 'selected' : ''}>路线 ${r.id} · ${r.name}</option>`).join('')}</select>`
-  byId('main').innerHTML = state.page === 'knowledge' ? `<div class="wrap">${knowledgePage()}</div>` :
+  byId('main').innerHTML = state.page === 'project' ? `<div class="wrap project">${projectPanel()}</div>` :
+    state.page === 'knowledge' ? `<div class="wrap">${knowledgePage()}</div>` :
     state.page === 'trial' ? '<div class="wrap" id="trial-app"></div>' :
     state.page === 'batch' ? `<div class="wrap">${batchPanel()}</div>` :
     state.page === 'moc' ? `<div class="wrap">${changePanel()}</div>` :
@@ -111,7 +113,9 @@ function render() {
     const active = byId('main').querySelector?.('.batch-row[aria-pressed=true]')
     if (active) active.parentElement.scrollTop = active.offsetTop - active.clientHeight
   }
-  const notice = state.page === 'versions'
+  const notice = state.page === 'project'
+    ? '项目快照仅供回查虚构记录。工作台不写入项目库，也不授予试验或生产权限。'
+    : state.page === 'versions'
     ? '档案对照仅核查所填记录。原件真实性、授权与现场条件须由责任人复核。'
     : '结构为模板假设，交接、设备与合规记录均为虚构，仅供评审演练，不构成试验或生产授权。'
   byId('footer').innerHTML = `<div class="wrap"><span>${notice}</span><span>TSI Chem Harness · ${version}</span></div>`
@@ -352,6 +356,7 @@ async function match(event) {
   } catch { if (current === lookup) results.textContent = '无法连接本机解析服务。' }
 }
 function download() {
+  if (state.page === 'project') return projectAction('export')
   if (state.page === 'knowledge') return knowledgeAction('export')
   if (state.page === 'trial') {
     const name = benchmarkView === 'local' ? 'automatic' : benchmarkView
@@ -400,6 +405,7 @@ async function act(action) {
     case 'change': state.change = value; break
     case 'audit': return engineeringAudit(value)
     case 'versions': return revisionAction(value)
+    case 'project': return projectAction(value)
     case 'moc': return changeAction(value)
     case 'batch': return batchAction(value)
     case 'kb': return knowledgeAction(value)
@@ -425,6 +431,7 @@ async function act(action) {
         page: ['plan', 'engineering'].includes(state.page) ? state.page : 'routes' })
       break
     case 'page':
+      if (state.page === 'project' && value !== 'project') clearProject()
       if (state.page === 'versions') clearComparison()
       state.page = value
       if (value === 'library') Object.assign(state, { filter: '', kind: 'all' })
@@ -452,6 +459,8 @@ document.addEventListener('click', event => {
 })
 document.addEventListener('change', event => {
   const { id, value } = event.target
+  if (id === 'project-file') return loadProject(event.target.files[0])
+  if (id === 'project-base' || id === 'project-version') return projectSelect(id, value)
   if (id === 'batchGroup' || id === 'batchStatus') batchFilter(id, value)
   if (id === 'knowledge-case') knowledgeAction('case:' + value)
   if (id === 'routeSelect') act('route/' + value)
@@ -480,6 +489,13 @@ document.addEventListener('submit', event => {
 // stay out of addresses, referrers and exported reports.
 function openBookmark() {
   const [page, id, key, supply, change, site] = location.hash.slice(1).split('/')
+  if (page === 'project') {
+    state.page = page
+    if (/^[1-9]\d{0,3}$/.test(id) && project.snapshots[Number(id) - 1]) {
+      projectSelection.current = Number(id) - 1
+    }
+    return
+  }
   if (page === 'knowledge') {
     state.page = page
     knowledgeBookmark(id)
@@ -525,6 +541,7 @@ function openBookmark() {
 }
 window.addEventListener('hashchange', () => {
   if (dialog.open) dialog.close()
+  if (state.page === 'project') clearProject()
   clearComparison()
   state.page = 'routes'
   openBookmark()

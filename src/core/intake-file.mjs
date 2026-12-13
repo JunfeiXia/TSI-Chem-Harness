@@ -21,7 +21,7 @@ function bytes(path) {
   } finally { closeSync(fd) }
 }
 
-export function parseJson(buffer, preserveDecimals = true) {
+export function parseJson(buffer, preserveDecimals = true, reviver) {
   try {
     const text = new TextDecoder('utf-8', { fatal: true }).decode(buffer)
     // JSON.parse alone silently keeps the last occurrence of a repeated
@@ -39,7 +39,7 @@ export function parseJson(buffer, preserveDecimals = true) {
       }
     }
     // Preserve the lexical decimal. Never round an input through IEEE-754.
-    const input = JSON.parse(text, !preserveDecimals ? undefined : (key, value, context) => {
+    const input = JSON.parse(text, !preserveDecimals ? reviver : (key, value, context) => {
       if (typeof value !== 'number') return value
       // In particular, a numeric token must not be treated as a 24-digit evidence key.
       return key === 'scopeKey' ? value : context.source
@@ -48,8 +48,8 @@ export function parseJson(buffer, preserveDecimals = true) {
   } catch { throw new Error('JSON 编码、语法、深度或重复字段错误') }
 }
 
-export function readCommandFile(path) {
-  return parseJson(bytes(path), false).input
+export function readCommandFile(path, reviver) {
+  return parseJson(bytes(path), false, reviver).input
 }
 
 function parseExcel(buffer) {

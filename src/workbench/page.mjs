@@ -7,6 +7,7 @@ import { planRoutes, planSupplies } from '../core/planner.mjs'
 import { engineeringChanges, reviewEngineering } from '../engineering.mjs'
 import { verificationIds, verificationDemo } from '../verification.mjs'
 import { demoInput, revisionIds } from '../dossier.mjs'
+import { projectDemo } from '../project.mjs'
 import { changeDemo, changeScenarios } from '../change.mjs'
 import { batchData } from './batch-data.mjs'
 import { knowledgeData } from './knowledge-data.mjs'
@@ -122,7 +123,7 @@ export function buildPage(token = '', index = loadPrecedents(), enableAssist = f
   knowledge ??= knowledgeData()
   const data = JSON.stringify({ version: pkg.version, catalog, reports, plans, diagrams, engineering, trial, knowledge,
     strategySnapshot, stressSnapshot, focusSnapshot, performanceSnapshot,
-    verification, revisions, batch, liveAssist: Boolean(token && enableAssist) }).replaceAll('<', '\\u003c')
+    verification, revisions, batch, project: projectDemo(), liveAssist: Boolean(token && enableAssist) }).replaceAll('<', '\\u003c')
   const page = `<title>TSI Chem · 化学研发工作台</title>
 <link rel="icon" href="data:,">
 <style>${text('ui.css')}
@@ -134,7 +135,8 @@ ${text('change.css')}
 ${text('batch.css')}
 ${text('trial.css')}
 ${text('benchmark.css')}
-${text('knowledge.css')}</style></head>
+${text('knowledge.css')}
+${text('project.css')}</style></head>
 <body>
 <header id="header"></header>
 <main id="main"></main>
@@ -147,6 +149,7 @@ ${text('plan-ui.js')}
 ${text('engineering-ui.js')}
 ${text('verification-ui.js')}
 ${text('versions-ui.js')}
+${text('project-ui.js')}
 ${text('change-ui.js')}
 ${text('batch-ui.js')}
 ${text('benchmark-ui.js')}
