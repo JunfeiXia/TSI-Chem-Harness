@@ -9,6 +9,8 @@ import { verificationIds, verificationDemo } from '../verification.mjs'
 import { demoInput, revisionIds } from '../dossier.mjs'
 import { projectDemo } from '../project.mjs'
 import { labCaseIds, labDemo } from '../lab.mjs'
+import { pilotCaseIds, pilotDemo } from '../pilot.mjs'
+import { pilotReasons } from '../core/pilot-review.mjs'
 import { changeDemo, changeScenarios } from '../change.mjs'
 import { batchData } from './batch-data.mjs'
 import { knowledgeData } from './knowledge-data.mjs'
@@ -125,6 +127,8 @@ export function buildPage(token = '', index = loadPrecedents(), enableAssist = f
   const data = JSON.stringify({ version: pkg.version, catalog, reports, plans, diagrams, engineering, trial, knowledge,
     strategySnapshot, stressSnapshot, focusSnapshot, performanceSnapshot,
     verification, revisions, batch, project: projectDemo(), labs: Object.fromEntries(labCaseIds.map(id => [id, labDemo(id)])),
+    pilotReasons: { ...reasons, ...pilotReasons },
+    pilots: Object.fromEntries(pilotCaseIds.map(id => [id, pilotDemo(id)])),
     liveAssist: Boolean(token && enableAssist) }).replaceAll('<', '\\u003c')
   const page = `<title>TSI Chem · 化学研发工作台</title>
 <link rel="icon" href="data:,">
@@ -139,7 +143,8 @@ ${text('trial.css')}
 ${text('benchmark.css')}
 ${text('knowledge.css')}
 ${text('project.css')}
-${text('lab.css')}</style></head>
+${text('lab.css')}
+${text('pilot.css')}</style></head>
 <body>
 <header id="header"></header>
 <main id="main"></main>
@@ -154,6 +159,7 @@ ${text('verification-ui.js')}
 ${text('versions-ui.js')}
 ${text('project-ui.js')}
 ${text('lab-ui.js')}
+${text('pilot-ui.js')}
 ${text('change-ui.js')}
 ${text('batch-ui.js')}
 ${text('benchmark-ui.js')}

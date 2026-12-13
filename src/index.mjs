@@ -23,6 +23,8 @@ export { appendRevision, readRevision, listRevisions, compareRevisions, diffDoss
 export { appendProject, readProject, listProjects, projectView, projectRequests, compareProjectSnapshots } from './core/projects.mjs'
 export { projectDemo } from './project.mjs'
 export { readLabHandoff } from './core/projects.mjs'
+export { readPilotReview } from './core/projects.mjs'
+export { pilotCaseIds, pilotScopeKey, pilotDemo, pilotBrief } from './pilot.mjs'
 export { reviewLab, labCaseIds, labDemo, labBrief } from './lab.mjs'
 export { reviewRoles, reviewScopes } from './core/review-scope.mjs'
 export { changeDemo, changeScenarios, changeSummary } from './change.mjs'

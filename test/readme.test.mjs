@@ -13,7 +13,7 @@ test('README navigation and both TSILIANG wordmarks are available locally', () =
   for (const target of ['https://www.tsiliang.com/', 'https://github.com/JunfeiXia/TSI-Chem-Harness',
     'https://gitcode.com/tsiliang/TSI-Chem-Harness']) assert.ok(readme.includes('href="' + target + '"'))
   assert.ok(readme.includes('](docs/getting-started.md)'))
-  for (const path of ['README.md', 'docs/getting-started.md', 'docs/examples.md', 'docs/framework.md', 'docs/projects.md', 'docs/lab.md']) {
+  for (const path of ['README.md', '.github/README.md', 'docs/pilot.md', 'docs/getting-started.en.md', 'docs/getting-started.md', 'docs/examples.md', 'docs/framework.md', 'docs/projects.md', 'docs/lab.md']) {
     for (const [,link] of read(path).matchAll(/\]\(([^)]+)\)/g)) {
       if (!/^(https?:|#)/.test(link)) assert.ok(statSync(new URL(link, url(path))).isFile(), link)
     }
@@ -29,6 +29,26 @@ test('README navigation and both TSILIANG wordmarks are available locally', () =
   }
 })
 
+test('both repository landing pages offer the other language and the same plugin walkthrough', () => {
+  const version = JSON.parse(read('package.json')).version
+  for (const [path, other, guide] of [
+    ['README.md', '.github/README.md', 'docs/getting-started.md'],
+    ['.github/README.md', '../README.md', '../docs/getting-started.en.md']
+  ]) {
+    const page = read(path)
+    for (const text of ['href="' + other + '"', '](' + guide + ')', version, 'tsi_chem_pilot_review',
+      'https://www.tsiliang.com/', 'https://github.com/JunfeiXia/TSI-Chem-Harness',
+      'https://gitcode.com/tsiliang/TSI-Chem-Harness', 'PIL1', 'PIL2', 'PIL3',
+      'dsh plugin --profile web add "$tgz" --offline --ignore-scripts',
+      'dsh plugin --profile web list --depth 0']) assert.ok(page.includes(text), text)
+    for (const [, link] of page.matchAll(/(?:href|src|srcset)="([^"]+)"/g)) {
+      if (!link.startsWith('https:')) assert.ok(statSync(new URL(link, url(path))).isFile(), link)
+    }
+    const anchors = page.match(/^## (.+)$/gm).map(h => h.slice(3).toLowerCase().replaceAll(' ', '-'))
+    for (const [, anchor] of page.matchAll(/\]\(#([^)]+)\)/g)) assert.ok(anchors.includes(anchor), anchor)
+  }
+})
+
 test('public tool examples and walkthroughs match the installed tool contract', async () => {
   const tools = new Map()
   apply({tools:{register:tool => tools.set(tool.name,tool)}})
@@ -41,6 +61,12 @@ test('public tool examples and walkthroughs match the installed tool contract', 
     assert.ok(tools.has(name),name)
     const r = await tools.get(name).execute(params,{signal})
     assert.equal(r.authorized,false,name)
+    if (name === 'tsi_chem_pilot_review') {
+      assert.equal(r.status, 'REVIEWABLE')
+      const changed = await tools.get(name).execute({caseId:'PIL2'},{signal})
+      assert.equal(changed.status, 'NEEDS_REVIEW')
+      assert.deepEqual(changed.unresolved.map(f => f.domain).sort(), ['compliance', 'equipment'])
+    }
     if (name === 'tsi_chem_lab_handoff') {
       assert.equal(r.caseId,'LAB1')
       assert.equal(r.batches.length,5)

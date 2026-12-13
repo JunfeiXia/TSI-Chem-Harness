@@ -4,9 +4,9 @@
 
 **换线后，原来那批失败的小试和被撤回的证明去了哪里？** 一个研发项目可以有多次请求。每份快照保留当时的活动、来源和指定档案版本。查看历史时可以复原那次请求的依据，即使原档案库已不在同一台机器上。
 
-当前仅接受虚构项目。所有写入由本机命令行或本地核心接口发起。DSH 仅能读取内置示例的三份摘要。工作台可离线查看项目视图，不写项目库。
+当前仅接受虚构项目。所有写入由本机命令行或本地核心接口发起。DSH 的 `tsi_chem_project_snapshot` 只读取 PJ1 的三份公开快照摘要，`tsi_chem_pilot_review` 只读取 PJ4 的三个中试案例。工作台可离线查看项目视图，不写项目库。
 
-管理自定义路线、多批小试、样品和分析读数时，使用[小试模板与交接指南](lab.md)中的 `tsi.project/2`。两种输入共用项目版本库。下文介绍不含小试明细的 `tsi.project/1`。
+三种输入共用同一项目版本库。原有 `tsi.project/1` 用于项目管理和一般请求。管理自定义路线、多批小试、样品和分析读数时，使用[小试模板与交接指南](lab.md)中的 `tsi.project/2`。要将小试快照与候选产线的工程档案一起核查，另建 `tsi.project/3` [中试工程联审请求](pilot.md)。既有快照无需改写。
 
 ## 先看一次换线
 
@@ -74,6 +74,18 @@ npm run project -- view ../chem-projects PJ2 ../pj2-view.json
 2. 从演示生成的 `V1.json` 了解完整字段。在自己的新请求中填入 `dossier` 对象，`id` 对应 `dossierId`，`version` 和 `hash` 取自该档案回执。请区分**档案哈希**和**项目父版哈希**。
 3. 请求的 `site/line/process/start/end` 必须与档案一致，活动的 `step` 必须存在于 `steps.ref`。可以指定历史档案版。保存时核对档案链并内嵌当时的规范化档案和核查结果，不保留原始 Excel 文件。未绑定时 `dossier` 和 `step` 均为 `null`。
 
+### 从小试快照到中试请求
+
+用新目录生成虚构项目 PJ4。V1 是小试，V2、V3、V4 分别对应三次中试请求。下面比较前两条候选线，并导出第二条线的联审报告。
+
+```sh
+npm run project -- pilot-demo ../pj4-demo
+npm run project -- diff ../pj4-demo/store PJ4 2 3
+npm run project -- review ../pj4-demo/store PJ4 3 ../pj4-demo/pilot-v3.json
+```
+
+在工作台「研发项目」打开 `../pj4-demo/view.json`，选择第 3 版可查看导出命令。进入「中试工程联审」，打开 `pilot-v3.json` 核对设备与合规缺口。项目视图只显示摘要，`dossierStatus` 只描述工程档案。完整联审结果见报告的 `status`、`domains` 和 `findings`。更换小试版本、工序映射、质量要求、排程或合规材料时，请另起请求编号。
+
 ## 数据约定
 
 输入为 UTF-8 JSON，命令行读取上限 4 MiB。所有模板字段都需出现，不能添加评审意见、授权或其他自定义字段。编号由 1–4 位大写英文字母及 1–8 位数字组成。版本号为正整数。日期为 `YYYY-MM-DD`，区间含两端。
@@ -94,4 +106,5 @@ npm run project -- view ../chem-projects PJ2 ../pj2-view.json
 - `tsi.project-snapshot/1` 将输入、指定工程档案、规则和执行版本、来源问题及父版哈希写入独立项目目录。`digest` 标识规范化输入与规则、执行版本，输入中含绑定的档案哈希。`hash` 覆盖整份快照正文及父版。来源摘要用原文字符串的 JSON 编码计算 SHA-256。
 - `show` 和 `view` 均先顺序核对完整项目链。缺少中间版本、输入不一致、摘要错误或规则不受支持会中止读取。相同档案执行版本还会复算档案结果。旧版结果仍按原版保留。现有本地文件系统须支持硬链接，需独立备份。哈希链不能证明没有人整体替换或截短历史，重要版本应另存可信的头版摘要。
 - [核心接口](../src/index.mjs)提供 `appendProject`、`readProject`、`listProjects`、`projectRequests`、`projectView`、`compareProjectSnapshots` 和 `projectDemo`。商用骨架沿用同一核心。未接入企业权限或真实生产记录。
-- 结果固定 `authorized: false`，人工评估和模拟人工评估均为 `null`。自定义路线拓扑和可比性由[小试请求](lab.md)处理。完整的中试联审待实现，见[后续范围](framework.md)。
+- `readLabHandoff` 与 `readPilotReview` 可按项目版本分别读取[小试交接](lab.md)和[中试工程联审](pilot.md)。历史报告保留当时的判定。跨请求变更影响分析与可追溯交接包见[后续范围](framework.md)。
+- 结果固定 `authorized: false`，人工评估和模拟人工评估均为 `null`。

@@ -7,6 +7,7 @@ import { journal, readRevision, verifyRevision } from './revisions.mjs'
 import { fingerprint } from './transfer.mjs'
 import { normalizeProject, projectGaps, projectPolicy } from './project-model.mjs'
 import { compileLab } from './lab-review.mjs'
+import { compilePilot } from './pilot-review.mjs'
 
 const flags = { synthetic: true, authorized: false, humanEvaluation: null, simulatedReview: null }
 const prefix = 'project-'
@@ -54,8 +55,10 @@ function ledger() {
   const activities = new Map()
   const sources = new Map()
   const advanceLab = labLedger()
+  const labVersions = new Map()
+  const latest = new Map()
   let latestDay
-  return ({ project, request, activities: rows, sources: records, lab }, previous) => {
+  function check({ project, request, activities: rows, sources: records, lab, pilot }, previous) {
     if (!previous && project.state !== 'active') throw new Error('新项目必须处于活动状态')
     if (previous) {
       const p = previous.project
@@ -68,7 +71,7 @@ function ledger() {
     if (latestDay && latestDay > asOf) throw new Error('项目判定日不能倒退')
     latestDay = asOf
     const prior = requests.get(scope.id)
-    if (prior && (!equal(prior.scope, scope) || !equal(prior.target, lab?.target))) {
+    if (prior && (!equal(prior.scope, scope) || !equal(prior.target, lab?.target) || !equal(prior.pilot, pilot))) {
       throw new Error('范围或比较目标变化须新建请求')
     }
     if (lab) advanceLab(request, lab)
@@ -91,14 +94,26 @@ function ledger() {
       ids.add(row.id)
     }
     if (prior && !prior.ids.isSubsetOf(ids)) throw new Error('同一请求不可移除旧活动')
-    requests.set(scope.id, { scope, ids, target: lab?.target })
+    requests.set(scope.id, { scope, ids, target: lab?.target, pilot })
+  }
+  return {
+    check,
+    remember(snapshot, report) {
+      labVersions.set(snapshot.version, { hash: snapshot.hash, report })
+      latest.set(report.request.id, snapshot.version)
+    },
+    assess(input, revision, gaps, engine) {
+      const version = input.pilot.lab.version
+      const lab = labVersions.get(version)
+      return compilePilot(input, revision, lab, gaps, engine, sources, latest.get(lab?.report.request.id) === version)
+    }
   }
 }
 
 function changes(before, after) {
   if (!before) return []
   const result = []
-  for (const key of ['project', 'request', 'sources', 'activities', 'lab']) {
+  for (const key of ['project', 'request', 'sources', 'activities', 'lab', 'pilot']) {
     if (equal(before[key], after[key])) continue
     if (before[key] && after[key] && !Array.isArray(after[key])) {
       for (const field of Object.keys(after[key])) {
@@ -114,16 +129,20 @@ function build(input, revision, head, recordedAt, engine, advance) {
   const policy = projectPolicy(input)
   const digest = fingerprint({ policy, engine, input })
   if (digest === head?.digest) return head
-  advance(input, head?.input)
+  advance.check(input, head?.input)
   const body = { contract: 'tsi.project-snapshot/1', ...flags, projectId: input.project.id,
     version: (head?.version ?? 0) + 1, parent: head?.hash ?? null, digest, recordedAt, engine,
     policy, input, revision, gaps }
-  if (input.lab) body.labDigest = compileLab(input, gaps, engine).digest
-  return { ...body, hash: fingerprint(body) }
+  const lab = input.lab && compileLab(input, gaps, engine)
+  if (lab) body.labDigest = lab.digest
+  if (input.pilot) body.pilotReview = advance.assess(input, revision, gaps, engine)
+  const snapshot = { ...body, hash: fingerprint(body) }
+  if (lab) advance.remember(snapshot, lab)
+  return snapshot
 }
 
 function summary(snapshot, previous) {
-  const { input, revision, contract, labDigest, ...meta } = snapshot
+  const { input, revision, contract, labDigest, pilotReview, ...meta } = snapshot
   const { project, request, activities } = input
   const sources = input.sources.map(({ content, ...s }) => ({ ...s, digest: fingerprint(content) }))
   return { contract: 'tsi.project-summary/1', ...meta, project, request, activities, sources,
@@ -204,6 +223,12 @@ export function readLabHandoff(root, id, version) {
   return { ...report, snapshot: { version: snapshot.version, hash: snapshot.hash } }
 }
 
+export function readPilotReview(root, id, version) {
+  const { pilotReview, version: number, hash } = readProject(root, id, version)
+  if (!pilotReview) throw new Error('请选择包含工程联审的中试请求版本')
+  return { ...pilotReview, snapshot: { version: number, hash } }
+}
+
 function view(projectId, snapshots) {
   return { contract: 'tsi.project-view/1', ...flags, projectId, snapshots }
 }
@@ -252,7 +277,9 @@ export function compareProjectSnapshots(root, id, from, to) {
   }
   const ref = s => ({ version: s.version, hash: s.hash, project: s.input.project, request: s.input.request,
     dossierStatus: s.revision?.status ?? null, gaps: s.gaps,
-    ...(s.input.lab ? { target: s.input.lab.target, labDigest: s.labDigest } : {}) })
+    ...(s.input.lab ? { target: s.input.lab.target, labDigest: s.labDigest } : {}),
+    ...(s.pilotReview ? { pilot: { digest: s.pilotReview.digest, status: s.pilotReview.status,
+      domains: s.pilotReview.domains, lab: s.input.pilot.lab } } : {}) })
   return { contract: 'tsi.project-diff/1', ...flags, projectId: id, before: ref(before), after: ref(after),
     changes: details, ...diff }
 }

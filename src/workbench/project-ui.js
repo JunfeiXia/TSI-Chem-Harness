@@ -72,14 +72,6 @@ function clearProject() {
   Object.assign(projectSelection, { local: null, current: null, base: null, error: '', pending: null })
 }
 
-window.addEventListener('pagehide', () => {
-  // A browser may retain a page in its back/forward cache.
-  if (projectSelection.local || projectSelection.pending) {
-    clearProject()
-    render()
-  }
-})
-
 async function loadProject(file) {
   if (!file || state.page !== 'project') return
   const pending = projectSelection.pending = Symbol()
@@ -153,9 +145,12 @@ function projectDiff(before, after) {
     else row(key, a[key], b[key])
   }
   const lab = [before, after].some(s => s.policy === 'synthetic-project/2')
-  if (lab && after.version === before.version + 1) {
+  const pilot = [before, after].some(s => s.policy === 'synthetic-project/3')
+  if ((lab || pilot) && after.version === before.version + 1) {
     const sections = { lab: '小试记录', 'lab.steps': '路线工序', 'lab.target': '比较口径',
-      'lab.batches': '小试批次', 'lab.samples': '样品', 'lab.measurements': '分析记录' }
+      'lab.batches': '小试批次', 'lab.samples': '样品', 'lab.measurements': '分析记录',
+      pilot: '中试联审', 'pilot.lab': '小试快照', 'pilot.mapping': '工序映射',
+      'pilot.quality': '中试质量要求', 'pilot.plan': '中试排程', 'pilot.compliance': '中试合规依据' }
     for (const key of after.changes) {
       if (Object.hasOwn(sections, key)) row(sections[key], 'V' + before.version, 'V' + after.version + ' 有变化')
     }
@@ -176,8 +171,8 @@ function projectDiff(before, after) {
   const old = issues(before), current = issues(after)
   for (const g of old) if (!current.has(g)) row('来源问题', g, null)
   for (const g of current) if (!old.has(g)) row('来源问题', null, g)
-  if (!changes.length && !lab) return hint('项目、请求、活动和来源相同。')
-  const more = lab ? hint(`摘要不含小试明细。核对两版请运行 <code>npm run project -- diff STORE ${esc(after.projectId)} ${before.version} ${after.version}</code>`) : ''
+  if (!changes.length && !lab && !pilot) return hint('项目、请求、活动和来源相同。')
+  const more = lab || pilot ? hint(`摘要不含${pilot ? '中试联审' : '小试'}明细。核对两版请运行 <code>npm run project -- diff STORE ${esc(after.projectId)} ${before.version} ${after.version}</code>`) : ''
   return `<div class="pj-diff">${changes.join('')}</div>` + more +
     (count > changes.length ? hint(`仅展示前 ${changes.length} 项，共 ${count} 项变化。请导出视图查看完整记录。`) : '')
 }
@@ -232,6 +227,7 @@ function projectPanel() {
     <div class="pj-upload"><div class="row">
       ${local ? '<button class="link" data-act="project/reset">清除并返回示例</button>' : ''}
       <button class="search" data-act="page/lab">${icon('lineage', 15)}小试比较与交接</button>
+      <button class="search" data-act="page/pilot">${icon('engineering', 15)}中试工程联审</button>
       <button class="search" data-act="project/open">${icon('project', 15)}打开项目视图</button>
       <input hidden id="project-file" type="file" accept=".json,application/json"></div>
       <small>CLI 导出的 JSON · 仅在本页读取，离页清除</small></div></div>
@@ -246,6 +242,10 @@ function projectPanel() {
     ${s.policy === 'synthetic-project/2' && r?.stage === 'lab' ? `<div class="pj-audit">
       <p>用项目库路径替换 STORE，运行下方命令，再从「小试比较与交接」打开生成的 JSON。</p>
       <code>npm run project -- handoff STORE ${esc(p.id)} ${s.version} handoff.json</code>
+    </div>` : ''}
+    ${s.policy === 'synthetic-project/3' && r?.stage === 'pilot' ? `<div class="pj-audit">
+      <p>用项目库路径替换 STORE，运行下方命令，再从「中试工程联审」打开生成的 JSON。</p>
+      <code>npm run project -- review STORE ${esc(p.id)} ${s.version} pilot.json</code>
     </div>` : ''}
     <details class="pj-audit"><summary>版本记录与摘要 · ${esc(s.recordedAt)}</summary>
       ${kv('执行版本', s.engine)}${kv('规则', s.policy)}${kv('快照摘要', s.digest)}${kv('本版哈希', s.hash)}

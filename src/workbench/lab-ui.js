@@ -76,9 +76,6 @@ function isLabReport(v) {
       batches.get(m.batch).sources.includes(m.source)) && v.handoff.pending.every(key => batches.has(key))
 }
 
-window.addEventListener('pagehide', () => {
-  if (labSelection.local || labSelection.pending) { clearLab(); render() }
-})
 async function loadLab(file) {
   if (!file || state.page !== 'lab') return
   const pending = labSelection.pending = Symbol()

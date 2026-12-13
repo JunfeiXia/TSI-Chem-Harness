@@ -7,6 +7,7 @@ import { isAbsolute } from 'node:path'
 import { types } from 'node:util'
 import { projectDemo } from '../project.mjs'
 import { labBrief, labCaseIds } from '../lab.mjs'
+import { pilotBrief, pilotCaseIds } from '../pilot.mjs'
 import { changeScenarios, changeSummary } from '../change.mjs'
 import { challengeIds } from '../batch.mjs'
 import { assistChange } from '../core/assistant.mjs'
@@ -593,6 +594,42 @@ function registerLab(ctx) {
   })
 }
 
+// Project journals and original measurements remain local. Only the six
+// domain verdicts and unresolved evidence references reach the model.
+function registerPilot(ctx) {
+  const choices = { caseId: pilotCaseIds }
+  const string = { type: 'string' }
+  const integer = { type: 'integer' }
+  const domains = ['handoff', 'equipment', 'schedule', 'quality', 'compliance', 'supply']
+  ctx.tools.register({
+    name: 'tsi_chem_pilot_review',
+    description: 'Review a fictional pilot request across lab handoff, equipment, schedule, quality, compliance and supply. PIL1 is reviewable, PIL2 lacks evidence, PIL3 has conflicts. Public examples only, no operational approval.',
+    parameters: closed(enumProperties(choices)),
+    output: {
+      schema: closed({
+        contract: { type: 'string', const: 'tsi.pilot-brief/1' }, ...enumProperties(choices),
+        synthetic: { type: 'boolean', const: true }, authorized: { type: 'boolean', const: false },
+        humanEvaluation: { type: 'null' }, simulatedReview: { type: 'null' },
+        projectId: string, requestId: string, site: string, line: string,
+        labVersion: integer, dossierVersion: integer, digest: string, status: reviewStatus,
+        domains: closed(Object.fromEntries(domains.map(key => [key, reviewStatus]))),
+        unresolved: { type: 'array', items: closed({
+          id: string, domain: { type: 'string', enum: domains },
+          status: { type: 'string', enum: ['BLOCK', 'UNKNOWN', 'CONDITIONAL'] },
+          reason: string, refs: { type: 'array', items: string },
+        }) },
+      }),
+      render(_args, value) { return [{ type: 'text', text: JSON.stringify(value) }] },
+    },
+    async execute(args, exec) {
+      exec.signal.throwIfAborted()
+      const selected = parseRouteArgs(args, choices, 'caseId')
+      if (!selected) throw new TypeError('Expected one public pilot case.')
+      return pilotBrief(selected.caseId)
+    },
+  })
+}
+
 export function apply(ctx) {
   registerDemo(ctx, 'tsi_chem_review_demo',
     'Review one built-in synthetic chemistry dossier. Read-only demo, never an operational approval. No user data or paths accepted.',
@@ -615,5 +652,6 @@ export function apply(ctx) {
   registerEvidence(ctx)
   registerProject(ctx)
   registerLab(ctx)
+  registerPilot(ctx)
   registerSummary(ctx, process.env.TSI_ORD_SUMMARY)
 }

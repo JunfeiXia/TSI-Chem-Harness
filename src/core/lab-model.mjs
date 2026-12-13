@@ -8,7 +8,7 @@ const { validId } = journal
 const operations = ['reaction', 'isolation', 'purification', 'blending', 'finishing']
 const criteria = 'metric method methodVersion basis unit'
 
-function checkMethod(row) {
+export function checkMethod(row) {
   requireValue(['yield', 'assay', 'impurity'].includes(row.metric) && validId(row.method) &&
     positive(row.methodVersion) && ['mass', 'area', 'molar', 'dry'].includes(row.basis) &&
     ['%', 'ppm'].includes(row.unit), '分析指标、方法、计量基准或单位无效')

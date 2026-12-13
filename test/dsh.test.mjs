@@ -8,6 +8,7 @@ import { apply, createHarness, inject, name } from '../src/dsh/index.mjs'
 import { changeSummary } from '../src/change.mjs'
 import { projectDemo } from '../src/project.mjs'
 import { labBrief, labDemo } from '../src/lab.mjs'
+import { pilotBrief, pilotDemo } from '../src/pilot.mjs'
 import { challengeIds } from '../src/batch.mjs'
 import { trialIds } from '../src/trial.mjs'
 import { assistChange } from '../src/core/assistant.mjs'
@@ -24,7 +25,8 @@ const lineageCases = ['baseline', 'overdraw', 'merge-mismatch', 'recycle-gap', '
 const demoNames = ['tsi_chem_review_demo', 'tsi_chem_review_scaleup', 'tsi_chem_review_lineage',
   'tsi_chem_compare_routes', 'tsi_chem_plan_routes', 'tsi_chem_review_engineering', 'tsi_chem_verify_dossier',
   'tsi_chem_compare_revisions', 'tsi_chem_review_change', 'tsi_chem_assist_change',
-  'tsi_chem_rank_evidence', 'tsi_chem_search_knowledge', 'tsi_chem_project_snapshot', 'tsi_chem_lab_handoff']
+  'tsi_chem_rank_evidence', 'tsi_chem_search_knowledge', 'tsi_chem_project_snapshot', 'tsi_chem_lab_handoff',
+  'tsi_chem_pilot_review']
 const active = { signal: new AbortController().signal }
 
 function mount(summaryPath) {
@@ -592,6 +594,77 @@ test('lab handoff refuses arbitrary routes, project identifiers and storage argu
     ...['path', 'projectId', 'requestId', 'store', 'route', 'samples', 'input', 'authorized', 'humanEvaluation']
       .map(key => ({ ...valid, [key]: 'secret' }))]) {
     await assert.rejects(tool.execute(args, active), { name: 'TypeError', message: 'Expected one public lab case.' })
+  }
+  await assert.rejects(tool.execute(valid, { signal: AbortSignal.abort() }), { name: 'AbortError' })
+})
+
+test('pilot tool retains six domain verdicts and only unresolved evidence references', async () => {
+  const tool = registeredTool(14)
+  const cases = { PIL1: 'REVIEWABLE', PIL2: 'NEEDS_REVIEW', PIL3: 'CONFLICT' }
+  assert.deepEqual(tool.parameters, {
+    type: 'object', additionalProperties: false, required: ['caseId'],
+    properties: { caseId: { type: 'string', enum: Object.keys(cases) } },
+  })
+  const { schema } = tool.output
+  for (const [caseId, status] of Object.entries(cases)) {
+    const args = Object.freeze({ caseId })
+    const expected = structuredClone(pilotBrief(caseId))
+    const report = pilotDemo(caseId)
+    const result = await tool.execute(args, active)
+    assert.deepEqual(result, expected)
+    assert.equal(result.caseId, caseId)
+    assert.equal(result.contract, 'tsi.pilot-brief/1')
+    assert.equal(result.synthetic, true)
+    assert.equal(result.authorized, false)
+    assert.equal(result.humanEvaluation, null)
+    assert.equal(result.simulatedReview, null)
+    assert.match(result.digest, /^[a-f0-9]{64}$/)
+    assert.equal(result.digest, report.digest)
+    assert.equal(result.status, status)
+    assert.equal(result.status, report.status)
+    assert.deepEqual(result.domains, report.domains)
+    assert.equal(result.projectId, report.projectId)
+    assert.equal(result.requestId, report.request.id)
+    assert.equal(result.site, report.request.site)
+    assert.equal(result.line, report.request.line)
+    assert.equal(result.labVersion, report.lab.version)
+    assert.equal(result.dossierVersion, report.dossier.version)
+    const unresolved = report.findings.filter(f => f.status !== 'PASS')
+      .map(({ id, domain, status, reason, refs }) => ({ id, domain, status, reason, refs }))
+    assert.deepEqual(result.unresolved, unresolved)
+    assert.deepEqual(Object.keys(result.domains).sort(),
+      ['compliance', 'equipment', 'handoff', 'quality', 'schedule', 'supply'])
+    assert.equal(result.unresolved.length === 0, status === 'REVIEWABLE')
+    assert.equal(result.unresolved.some(f => f.status === 'BLOCK'), status === 'CONFLICT')
+    for (const row of result.unresolved) {
+      assert.ok(Object.hasOwn(result.domains, row.domain))
+      assert.notEqual(result.domains[row.domain], 'REVIEWABLE')
+      assert.ok(['BLOCK', 'UNKNOWN', 'CONDITIONAL'].includes(row.status))
+      assert.ok(row.refs.every(ref => typeof ref === 'string'))
+    }
+    for (const [object, shape] of [[result, schema], [result.domains, schema.properties.domains],
+      ...result.unresolved.map(row => [row, schema.properties.unresolved.items])]) {
+      assert.equal(shape.additionalProperties, false)
+      assert.deepEqual(Object.keys(object).sort(), [...shape.required].sort())
+    }
+    assert.deepEqual(JSON.parse(tool.output.render(args, result)[0].text), expected)
+    result.domains.handoff = 'tampered'
+    result.unresolved.length = 0
+    assert.deepEqual(await tool.execute(args, active), expected)
+  }
+})
+
+test('pilot tool accepts only one published ID and refuses project, source or archive data', async () => {
+  const tool = registeredTool(14)
+  const valid = { caseId: 'PIL1' }
+  const trap = () => assert.fail('executed caller code')
+  for (const args of [null, [], {}, 'PIL1', Object.create(valid), Object.assign(Object.create({}), valid),
+    new Proxy(valid, { getPrototypeOf: trap }), Object.defineProperty({}, 'caseId', { get: trap, enumerable: true }),
+    Object.defineProperty({}, 'caseId', { value: 'PIL1' }), { ...valid, [Symbol('extra')]: true },
+    ...['PIL0', 'PIL4', 'PIL1 ', 'pil1', 'LAB1', '../PIL1', 1, ['PIL1'], null, undefined].map(caseId => ({ caseId })),
+    ...['path', 'store', 'projectId', 'requestId', 'sources', 'line', 'pilot', 'input', 'labVersion',
+      'dossierVersion', 'authorized', 'humanEvaluation', 'simulatedReview'].map(key => ({ ...valid, [key]: 'extra' }))]) {
+    await assert.rejects(tool.execute(args, active), { name: 'TypeError', message: 'Expected one public pilot case.' })
   }
   await assert.rejects(tool.execute(valid, { signal: AbortSignal.abort() }), { name: 'AbortError' })
 })

@@ -8,6 +8,9 @@ import { fileURLToPath } from 'node:url'
 const cwd = fileURLToPath(new URL('../', import.meta.url))
 process.chdir(cwd)
 const dist = [
+  '.github/README.md', 'docs/getting-started.en.md', 'docs/pilot.md', 'src/pilot.mjs',
+  'src/core/pilot-model.mjs', 'src/core/pilot-review.mjs', 'src/workbench/pilot-report.mjs',
+  'src/workbench/pilot-ui.js', 'src/workbench/pilot.css',
   'docs/lab.md', 'templates/lab.json', 'src/lab.mjs', 'src/core/project-fields.mjs',
   'src/core/lab-model.mjs', 'src/core/lab-review.mjs', 'src/workbench/lab-report.mjs',
   'src/workbench/lab-ui.js', 'src/workbench/lab.css',
@@ -69,6 +72,7 @@ const dist = [
   'src/dsh/index.mjs', 'src/index.mjs', 'src/providers/synthetic.mjs'
 ]
 const repo = [...dist, '.gitattributes', '.gitignore', '.github/workflows/ci.yml',
+  'test/pilot.test.mjs', 'test/pilot-ui.test.mjs',
   'test/lab.test.mjs', 'test/lab-ui.test.mjs',
   'test/performance.test.mjs', 'tools/evaluation/performance.mjs', 'test/knowledge-links.test.mjs', 'test/focus.test.mjs',
   'test/projects.test.mjs', 'test/project-ui.test.mjs', 'test/readme.test.mjs', 'test/auto-benchmark.test.mjs',

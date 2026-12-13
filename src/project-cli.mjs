@@ -5,16 +5,17 @@ import { readCommandFile } from './core/intake-file.mjs'
 import { journal } from './core/revisions.mjs'
 import {
   appendProject, checkProjectDestination, compareProjectSnapshots, listProjects, projectView, projectRequests,
-  readProject, readLabHandoff
+  readProject, readLabHandoff, readPilotReview
 } from './core/projects.mjs'
 import { projectExample } from './project.mjs'
 import { labCaseIds, labDemo, labExample, reviewLab } from './lab.mjs'
 import { renderLabReport } from './workbench/lab-report.mjs'
+import { pilotDemo, pilotExample, pilotScopeKey } from './pilot.mjs'
+import { renderPilotReport } from './workbench/pilot-report.mjs'
 
 const json = value => JSON.stringify(value, null, 2) + '\n'
 function readProjectInput(path) {
-  // All JSON numbers in either project input are version numbers. Reject a
-  // fractional token before a rounded value could select an integer version.
+  // Versions, time slots and capacities are positive integer tokens.
   return readCommandFile(path, (key, value, context) => {
     if (typeof value === 'number' && !/^[1-9]\d{0,7}$/.test(context.source)) throw new Error()
     return value
@@ -36,6 +37,15 @@ function handoff(report, output) {
   const { projectId, request, digest, snapshot, comparison, handoff, authorized, humanEvaluation, simulatedReview } = report
   return { projectId, requestId: request.id, snapshot, digest, comparison, handoff, authorized, humanEvaluation, simulatedReview }
 }
+function review(report, output) {
+  if (output === undefined) return report
+  if (/\.html$/i.test(output)) {
+    checkProjectDestination(output)
+    writeFileSync(output, renderPilotReport(report), { flag: 'wx', mode: 0o600 })
+  } else store(output, report)
+  const { projectId, request, digest, snapshot, status, domains, authorized, humanEvaluation, simulatedReview } = report
+  return { projectId, requestId: request.id, snapshot, digest, status, domains, authorized, humanEvaluation, simulatedReview }
+}
 function version(raw) {
   if (!/^[1-9]\d{0,7}$/.test(raw)) throw new Error('版本必须为正整数')
   return Number(raw)
@@ -49,17 +59,19 @@ function save(root, input, parent) {
   return { created, ...receipt(snapshot) }
 }
 
-function demo(dir) {
+function demo(dir, pilot = false) {
   checkProjectDestination(dir)
   mkdirSync(dir, { mode: 0o700 })
-  const { records, view } = projectExample()
+  const { records, view } = pilot ? pilotExample() : projectExample()
   const root = join(dir, 'store')
   let prior
   for (const snapshot of records) {
     const { projectId, revision, version, input } = snapshot
-    if (revision.hash !== prior) {
+    if (revision && revision.hash !== prior) {
       journal.publish(root, join(root, 'dossier-' + revision.dossierId), revision)
       prior = revision.hash
+      if (pilot) store(join(dir, 'E1-v' + revision.version + '.json'),
+        { contract: 'tsi.intake/1', tables: revision.report.tables })
     }
     journal.publish(root, join(root, 'project-' + projectId), snapshot)
     store(join(dir, 'V' + version + '.json'), input)
@@ -71,6 +83,14 @@ function demo(dir) {
 
 function main([mode, ...args]) {
   const [root, id, arg, last] = args
+  if (mode === 'pilot-demo' && args.length === 1) return demo(root, true)
+  if (mode === 'pilot' && [1, 2].includes(args.length)) return review(pilotDemo(root), id)
+  if (mode === 'pilot-scope' && args.length === 1) {
+    return { scope: pilotScopeKey(readProjectInput(root)), authorized: false, humanEvaluation: null, simulatedReview: null }
+  }
+  if (mode === 'review' && [3, 4].includes(args.length)) {
+    return review(readPilotReview(root, id, version(arg)), last)
+  }
   if (mode === 'demo' && args.length === 1) return demo(root)
   if (mode === 'lab' && [1, 2].includes(args.length)) {
     return handoff(labCaseIds.includes(root) ? labDemo(root) : reviewLab(readProjectInput(root)), id)
@@ -122,6 +142,8 @@ try {
     console.error('project draft STORE ID OUT.json [VERSION] | state STORE ID active|paused|archived PARENT_HASH')
     console.error('project lab LAB1|FILE [OUT.json|OUT.html] | lab-template LAB1|LAB2|LAB3 OUT.json')
     console.error('project handoff STORE ID VERSION [OUT.json|OUT.html]')
+    console.error('project pilot-demo NEW_DIR | pilot PIL1|PIL2|PIL3 [OUT.json|OUT.html] | pilot-scope INPUT.json')
+    console.error('project review STORE ID VERSION [OUT.json|OUT.html]')
   }
   process.exitCode = 2
 }

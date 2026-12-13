@@ -112,6 +112,13 @@ export function assessSchedule({ target, events, plan } = {}) {
   if (plan.state !== 'verified' || !positive(plan.slots)) return review(['UNKNOWN', 'invalid_plan'])
   review(['PASS', 'plan_verified'])
 
+  checkSlots(events, plan, add)
+  return findings
+}
+
+// The project archive verifies the plan's own scope and provenance before
+// invoking the same slot checks, without manufacturing a demo reviewer.
+export function checkSlots(events, plan, add) {
   const operations = unique(rows(events), 'id')
   const tasks = unique(rows(plan.tasks), 'event')
   for (const [id, task] of tasks) {
@@ -125,5 +132,4 @@ export function assessSchedule({ target, events, plan } = {}) {
   add('assets', '设备', '复核同一设备的工序占用时隙', assets(tasks, complete))
   add('shared', '生产调度', '复核各工序申请与已有预约的同时占用峰值',
     shared(plan, tasks, complete), rows(plan.reservations).map(r => r?.ref))
-  return findings
 }

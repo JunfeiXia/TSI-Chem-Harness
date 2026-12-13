@@ -22,9 +22,12 @@
 | [知识卡检索](knowledge.md) | `tsi_chem_search_knowledge` | `{"domain":"equipment","query":"EQ-05"}` |
 | [项目快照](projects.md) | `tsi_chem_project_snapshot` | `{"version":2}` |
 | [小试比较与研发交接](lab.md) | `tsi_chem_lab_handoff` | `{"caseId":"LAB1"}` |
+| [中试工程联审](pilot.md) | `tsi_chem_pilot_review` | `{"caseId":"PIL1"}` |
 | [选配 ORD 摘要](ord.md) | `tsi_chem_review_ord` | `{}` |
 
-前三个工具使用各自的固定场景。路线工具提供四个目标，档案版本比较支持 R1 至 R5 中两个不同的版本。可用的公开练习编号为 K001–K072、T001–T054 和 LAB1–LAB3。默认加载前 14 个工具，最后一个需要经校验的 ORD 摘要。
+前三个工具使用各自的固定场景。路线工具提供四个目标，档案版本比较支持 R1 至 R5 中两个不同的版本。公开案例编号为 K001–K072、T001–T054、LAB1–LAB3 和 PIL1–PIL3。默认加载前 15 个工具，最后一个需要经校验的 ORD 摘要。
+
+**小试资料能否支持这次中试评审？** 先核对项目、场地、产线、小试和档案版本，再看 `domains` 中的工艺交接、设备、排程、质量、合规和供应结论。`PIL1` 材料可提审。`PIL2` 的设备证据待核，合规材料仅有回执。`PIL3` 的设备、排程、质量和合规均有冲突。通过 `unresolved` 查看原因和证据编号。工具仅读取三个公开摘要。自己的虚构项目请按[中试联审指南](pilot.md)在本地处理。
 
 **哪几批小试能直接比较？** 在 `LAB1` 中核对 `target` 的检测方法、版本和计量基准。5 批中有 3 批可比，平均含量为 95%。`LB3` 失败，`LB4` 的方法版本不符，两批均保留在 `handoff.pending`。用 `LAB2` 查看全部可比的结果，再用 `LAB3` 查看样本不足时的 `INSUFFICIENT` 和空均值。工具只读三个公开摘要。自己的虚构路线和样品请用[本地小试指南](lab.md)处理。
 
@@ -36,6 +39,7 @@
 
 | 入口 | 操作 | 观察结果 |
 | --- | --- | --- |
+| [中试工程联审](http://127.0.0.1:4196/#pilot/PIL1) | 核对小试依据和目标产线，逐项查看工程证据 | 哪些检查仍缺资料，哪些记录存在冲突 |
 | [小试比较](http://127.0.0.1:4196/#lab/LAB1) | 打开分支合并路线，核对失败批次和方法版本不符的记录 | 哪些独立批次参与比较，交接时还需说明什么 |
 | [项目快照](http://127.0.0.1:4196/#project/2) | 查看 PJ1 第 2 版，切换到第 3 版核对补证 | 换线后哪些来源已撤回，哪些研发活动仍有记录 |
 | [多步规划](http://127.0.0.1:4196/#plan/BA/B/expand) | 选择路线 B，检查三个步骤的证据，再切换外购边界 | 规划步骤和上游依据如何改变 |
@@ -56,6 +60,7 @@ npm run demo -- transfer
 npm run scaleup -- combined
 npm run lineage -- overdraw
 npm run project -- lab LAB1
+npm run project -- pilot PIL1
 npm run rank -- T038
 npm run knowledge -- EQ-05 equipment
 npm run benchmark

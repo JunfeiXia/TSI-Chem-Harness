@@ -1,6 +1,6 @@
 # 上手指南
 
-[返回项目首页](../README.md) · [功能与示例](examples.md) · [工具边界](framework.md)
+[English](getting-started.en.md) · [返回项目首页](../README.md) · [功能与示例](examples.md) · [工具边界](framework.md)
 
 第一次使用时，建议先用虚构案例 T038 验证安装。它展示了一次设备变更如何影响原有能力证明和检验记录。全程只需案例编号。
 
@@ -8,6 +8,7 @@
 | --- | --- | --- |
 | 在 DeepSeek Harness 中调用工具 | Node.js 24.x（至少 24.9）、npm、pnpm、已安装的 DSH | [安装插件](#安装插件) |
 | 在浏览器看原件和跨领域路径 | Node.js 24.x 和 npm | [本机工作台](#本机工作台) |
+| 从小试批次核对候选产线 | Node.js 24.x 和 npm | [中试工程联审](pilot.md) |
 | 从 Excel 或 JSON 开始 | 读 Excel 时另需 Python 3 标准库 | [工程档案导入](intake.md) |
 
 ## 获取源码
@@ -48,7 +49,7 @@ pkg=$(npm pack --silent --ignore-scripts)
 tgz="$PWD/$pkg"
 ```
 
-确认已生成 `tsi-chem-harness-0.1.0-alpha.18.tgz`。如果已有这个包，PowerShell 可改用 `$tgz = (Resolve-Path -LiteralPath './tsi-chem-harness-0.1.0-alpha.18.tgz').Path`，macOS / Linux 使用 `tgz="$PWD/tsi-chem-harness-0.1.0-alpha.18.tgz"`。后续步骤在同一个终端运行。
+确认已生成 `tsi-chem-harness-0.1.0-alpha.19.tgz`。如果已有这个包，PowerShell 可改用 `$tgz = (Resolve-Path -LiteralPath './tsi-chem-harness-0.1.0-alpha.19.tgz').Path`，macOS / Linux 使用 `tgz="$PWD/tsi-chem-harness-0.1.0-alpha.19.tgz"`。后续步骤在同一个终端运行。
 
 ### 2. 安装并检查
 
@@ -84,6 +85,12 @@ dsh --profile web --dump-config | Select-String -SimpleMatch 'tsi-chem-harness'
 
 `top` 只列前五份原件。`blocks` 与 `unresolved` 保留完整的阻断及未决检查。无需模型也能在源码目录运行 `npm run rank -- T038`，对应的首条和对照件位于 `ranked[0]`。这个命令验证本地核心，不能单独证明宿主已加载插件。
 
+### 4. 试用中试工程联审
+
+> 请调用 tsi_chem_pilot_review，参数为 {"caseId":"PIL2"}。逐项列出换线后的未解决问题和原件编号。
+
+返回的 `status` 应为 `NEEDS_REVIEW`。检查 `unresolved` 中的设备检验记录和安装事项。无需模型也可运行 `npm run project -- pilot PIL2` 查看完整报告。插件只读取三个公开示例，项目库导出步骤见[中试工程联审](pilot.md)。
+
 ## 本机工作台
 
 在源码目录运行，内置虚构案例无需 DSH、模型密钥、Python 或 ORD。
@@ -96,10 +103,10 @@ npm run workbench
 2. 打开 [K001 来料追踪](http://127.0.0.1:4196/#knowledge/K001)。从来料 X2 跳到资质 Y2，在「跨领域关联」中切换当前与历史，核对批号 B7 与 B2。点击「导出案例关联」保存当前案例的完整路径。
 3. 打开 [R1 → R2 换商前后](http://127.0.0.1:4196/#versions/R1/R2)，先看受影响的工序，再比较 R2 → R3 的补证。
 4. 打开 [PJ1 研发项目](http://127.0.0.1:4196/#project/2)，对比换线前后的来源和失败记录。按[项目指南](projects.md)创建自己的虚构项目。
-
 5. 打开 [LAB1 小试比较与交接](http://127.0.0.1:4196/#lab/LAB1)。查看 T4 的两路输入，核对 5 批中有哪 3 批可比。按[小试指南](lab.md)导出 JSON 和可打印的交接材料。
+6. 打开 [PIL1 中试工程联审](http://127.0.0.1:4196/#pilot/PIL1)。切换到 PIL2、PIL3，分别筛选「未解决」和「冲突」，核对换线和跨厂后的设备、排程、质量及合规证据。
 
-终端按 Ctrl+C 停止服务。要离线浏览，可执行 `npm run workbench -- --export ../workbench.html`，打开新生成的文件。目标文件必须尚不存在。离线 HTML 可打开本地项目视图，工程表格对比和结构解析需要本机服务。
+终端按 Ctrl+C 停止服务。要离线浏览，可执行 `npm run workbench -- --export ../workbench.html`，打开新生成的文件。目标文件必须尚不存在。离线 HTML 可打开本地项目视图、小试交接和中试联审 JSON，工程表格对比和结构解析需要本机服务。
 
 ## 常见问题
 
@@ -110,7 +117,7 @@ npm run workbench
 | 离线安装报告依赖未缓存 | 当前插件无额外 npm 运行依赖。检查已有 DSH 配置的其他依赖和 pnpm 是否就绪，在获准联网的环境准备缺失的依赖。 |
 | 已安装却没有工具 | 核对 `list`、`--dump-config` 和启动时的配置名，再确认会话加载了工具。不要将完整配置或密钥贴到公开问题中。 |
 | 工作台端口被占用 | 运行 `npm run workbench -- --port 4197`，打开 [备用端口](http://127.0.0.1:4197/#knowledge/T038)。 |
-| 只能看到 14 个工具 | 默认如此。仅在配置并通过校验的 [ORD 摘要](ord.md)可用时才加载第 15 个工具。 |
+| 只能看到 15 个工具 | 默认提供 15 个只读工具。仅在配置并通过校验的 [ORD 摘要](ord.md)可用时才加载第 16 个工具。 |
 
 ## 接下来
 

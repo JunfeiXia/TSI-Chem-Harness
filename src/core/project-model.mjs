@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import { normalizeLab } from './lab-model.mjs'
+import { normalizePilot } from './pilot-model.mjs'
 import { types } from 'node:util'
 import { fields, list, positive, requireValue } from './project-fields.mjs'
 import { day, token } from './review.mjs'
 import { journal } from './revisions.mjs'
 
-export const projectPolicy = input => input.lab ? 'synthetic-project/2' : 'synthetic-project/1'
+export const projectPolicy = input => 'synthetic-project/' + input.contract.split('/')[1]
 const { validId, validHash } = journal
 const stages = ['route', 'lab', 'pilot', 'industrial', 'transfer', 'change']
 const kinds = ['literature', 'experiment', 'equipment', 'material', 'quality', 'compliance', 'process']
@@ -63,8 +64,10 @@ function activity(value, r) {
 export function normalizeProject(value) {
   const names = 'contract synthetic project request sources activities'
   const hasLab = value && !types.isProxy(value) && Object.hasOwn(value, 'lab')
-  const input = fields(value, hasLab ? names + ' lab' : names)
-  requireValue(input.contract === (hasLab ? 'tsi.project/2' : 'tsi.project/1') && input.synthetic === true, '仅支持虚构项目')
+  const hasPilot = value && !types.isProxy(value) && Object.hasOwn(value, 'pilot')
+  const input = fields(value, names + (hasLab ? ' lab' : hasPilot ? ' pilot' : ''))
+  const contract = hasLab ? 'tsi.project/2' : hasPilot ? 'tsi.project/3' : 'tsi.project/1'
+  requireValue(input.contract === contract && input.synthetic === true, '仅支持虚构项目')
   const p = fields(input.project, 'id name owner product purpose state')
   requireValue([p.id, p.owner, p.product].every(validId) && text(p.name) && text(p.purpose) &&
     ['active', 'paused', 'archived'].includes(p.state), '项目身份、用途或状态无效')
@@ -76,6 +79,7 @@ export function normalizeProject(value) {
   input.sources = list(input.sources, input.request ? 128 : 0, source)
   input.activities = list(input.activities, input.request ? 256 : 0, a => activity(a, input.request))
   if (hasLab) input.lab = normalizeLab(input)
+  if (hasPilot) input.pilot = normalizePilot(input)
   return input
 }
 
