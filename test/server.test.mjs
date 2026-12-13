@@ -6,10 +6,12 @@ import { request } from 'node:http'
 import { isAbsolute } from 'node:path'
 import { PassThrough } from 'node:stream'
 import test from 'node:test'
+import { assistChange } from '../src/core/assistant.mjs'
+import { demoDesk } from '../src/workbench/page.mjs'
 import { createWorkbenchServer } from '../src/workbench/server.mjs'
 
-async function open(t, indexPath = '') {
-  const server = createWorkbenchServer(indexPath)
+async function open(t, indexPath = '', adapter) {
+  const server = createWorkbenchServer(indexPath, adapter)
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
   t.after(() => new Promise(resolve => server.close(resolve)))
@@ -36,8 +38,90 @@ async function open(t, indexPath = '') {
   const headers = { 'content-type': 'application/json', origin: 'http://127.0.0.1:' + port, 'x-tsi-token': token }
   const post = (body, overrides) => call('POST', '/api/match', { ...headers, ...overrides }, body)
   const browse = (args, overrides) => call('POST', '/api/precedents', { ...headers, ...overrides }, JSON.stringify(args))
-  return { call, post, token, browse }
+  const assist = (body, overrides) => call('POST', '/api/assist', { ...headers, ...overrides }, body)
+  return { call, post, token, browse, assist, liveAssist: page.text.includes('"liveAssist":true') }
 }
+
+test('online assistance is disabled by default and the isolated desk has no token or online actions', async t => {
+  const { call, token, assist, liveAssist } = await open(t)
+  assert.equal(liveAssist, false)
+  const disabled = await assist('"K001"')
+  assert.equal(disabled.status, 404)
+  assert.deepEqual(JSON.parse(disabled.text), { error: 'not_found' })
+  const desk = await call('GET', '/desk')
+  assert.equal(desk.status, 200)
+  assert.equal(desk.text, demoDesk())
+  assert.match(desk.headers['content-type'], /^text\/html/)
+  assert.equal(desk.headers['cache-control'], 'no-store')
+  assert.match(desk.headers['content-security-policy'], /frame-ancestors 'none'/)
+  assert.match(desk.text, /connect-src 'none'/)
+  assert.doesNotMatch(desk.text, /tsi-token|\/api\/assist/)
+  assert.ok(!desk.text.includes(token))
+  assert.equal((await call('GET', '/desk', { host: 'example.invalid' })).status, 403)
+  assert.equal((await call('GET', '/desk?path=private')).status, 404)
+  assert.equal((await call('POST', '/desk')).status, 404)
+})
+
+test('explicit assistance accepts only same-origin authenticated catalogue IDs and reserves four attempts', async t => {
+  const network = t.mock.method(globalThis, 'fetch', () => { throw Error('unexpected network') })
+  const adapter = t.mock.fn(async id => assistChange(id))
+  const { call, assist, liveAssist } = await open(t, '', adapter)
+  assert.equal(liveAssist, true)
+  assert.equal((await call('GET', '/desk')).text, demoDesk())
+  assert.equal((await call('GET', '/api/assist')).status, 404)
+  assert.equal((await call('POST', '/api/assist')).status, 403)
+  for (const headers of [{ origin: 'null' }, { origin: 'http://127.0.0.1:1' }, { host: 'example.invalid' },
+    { 'x-tsi-token': '' }, { 'x-tsi-token': '0'.repeat(64) }]) {
+    assert.equal((await assist('"K001"', headers)).status, 403)
+  }
+  assert.equal((await assist('"K001"', { 'content-type': 'text/plain' })).status, 415)
+  assert.equal((await assist('x'.repeat(2049))).status, 413)
+  for (const body of ['K001', '"K000"', '"K073"', '"k001"', '"K0001"', '["K001"]', 'null',
+    '{"caseId":"K001"}', '{"path":"private"}', '"K001" "K002"', '"../secret"', Buffer.from([0xff])]) {
+    const invalid = await assist(body)
+    assert.equal(invalid.status, 400)
+    assert.deepEqual(JSON.parse(invalid.text), { error: 'invalid_request' })
+  }
+  assert.equal(adapter.mock.callCount(), 0)
+  const ids = ['K001', 'K019', 'K038', 'K072']
+  for (const id of ids) {
+    const result = await assist(JSON.stringify(id))
+    assert.equal(result.status, 200)
+    assert.deepEqual(JSON.parse(result.text), assistChange(id))
+    assert.equal(result.headers['cache-control'], 'no-store')
+  }
+  await call('GET', '/')
+  const denied = await assist('"K055"')
+  assert.equal(denied.status, 429)
+  assert.deepEqual(JSON.parse(denied.text), { error: 'limit' })
+  assert.deepEqual(adapter.mock.calls.map(c => c.arguments), ids.map(id => [id]))
+  assert.equal(network.mock.callCount(), 0)
+})
+
+test('concurrent assist calls hold slots, failures count against quota and never reveal diagnostics', async t => {
+  const ready = Promise.withResolvers()
+  const release = Promise.withResolvers()
+  let calls = 0
+  const { assist } = await open(t, '', async id => {
+    if (++calls === 2) ready.resolve()
+    if (calls <= 2) await release.promise
+    if (id === 'K002') throw new Error('private provider diagnostic')
+    return assistChange(id)
+  })
+  const pending = [assist('"K001"'), assist('"K002"')]
+  await ready.promise
+  const busy = await assist('"K003"').finally(() => release.resolve())
+  const [ok, failed] = await Promise.all(pending)
+  assert.equal(busy.status, 429)
+  assert.deepEqual(JSON.parse(busy.text), { error: 'busy' })
+  assert.equal(ok.status, 200)
+  assert.equal(failed.status, 503)
+  assert.deepEqual(JSON.parse(failed.text), { error: 'engine_unavailable' })
+  assert.equal((await assist('"K003"')).status, 200)
+  assert.equal((await assist('"K004"')).status, 200)
+  assert.equal((await assist('"K005"')).status, 429)
+  assert.equal(calls, 4)
+})
 
 test('public record queries cannot select files, run Python, or bypass request checks', async t => {
   const spawn = t.mock.method(childProcess, 'spawn', () => { throw new Error('unexpected launch') })

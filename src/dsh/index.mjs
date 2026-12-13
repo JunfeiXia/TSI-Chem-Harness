@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto'
 import { closeSync, constants, fstatSync, lstatSync, openSync, readSync } from 'node:fs'
 import { isAbsolute } from 'node:path'
 import { changeScenarios, changeSummary } from '../change.mjs'
+import { challengeIds } from '../batch.mjs'
+import { assistChange } from '../core/assistant.mjs'
 import { reviewRoles } from '../core/review-scope.mjs'
 import {
   compareRoutes, createHarness, lineageDemo, lineageScenarios, routeModes, routeSites,
@@ -450,6 +452,44 @@ function registerChange(ctx) {
   })
 }
 
+// The host receives a grounded brief. It cannot invoke a nested model,
+// upload a dossier, choose a URL, supply a prompt or register a decision.
+function registerAssist(ctx) {
+  const choices = { caseId: challengeIds() }
+  const properties = enumProperties(choices)
+  const string = { type: 'string' }
+  const ids = { type: 'array', items: string }
+  const integer = { type: 'integer' }
+  ctx.tools.register({
+    name: 'tsi_chem_assist_change',
+    description: 'Explain a public synthetic change using local evidence, gaps and review tasks. K001–018 supplier, K019–036 equipment, K037–054 line, K055–072 combined. No model call, private data or approval.',
+    parameters: closed(properties),
+    output: {
+      schema: closed({
+        contract: { type: 'string', const: 'tsi.assist/1' }, ...properties,
+        synthetic: { type: 'boolean', const: true }, authorized: { type: 'boolean', const: false },
+        mode: { type: 'string', const: 'local' }, source: { type: 'string', const: 'local' },
+        failure: string, status: reviewStatus, stage: string, summary: string, impact: string,
+        retained: integer, recheck: integer, basisDigest: string, digest: string,
+        gaps: { type: 'array', items: closed({
+          id: string, domain: string, step: { description: 'Step ID or null for a global check.' },
+          status: string, reason: string, refs: ids, explanation: string,
+        }) },
+        actions: { type: 'array', items: closed({
+          role: { type: 'string', enum: [...reviewRoles] }, tasks: ids, checks: ids, refs: ids, action: string,
+        }) },
+      }),
+      render(_args, value) { return [{ type: 'text', text: JSON.stringify(value) }] },
+    },
+    async execute(args, exec) {
+      exec.signal.throwIfAborted()
+      const input = parseRouteArgs(args, choices, 'caseId')
+      if (!input) throw new TypeError('Expected one public change case.')
+      return assistChange(input.caseId)
+    },
+  })
+}
+
 export function apply(ctx) {
   registerDemo(ctx, 'tsi_chem_review_demo',
     'Review one built-in synthetic chemistry dossier. Read-only demo, never an operational approval. No user data or paths accepted.',
@@ -468,5 +508,6 @@ export function apply(ctx) {
   registerDossier(ctx)
   registerRevisions(ctx)
   registerChange(ctx)
+  registerAssist(ctx)
   registerSummary(ctx, process.env.TSI_ORD_SUMMARY)
 }

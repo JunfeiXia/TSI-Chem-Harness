@@ -16,9 +16,32 @@ function page(html, hash) {
     document: { addEventListener() {}, getElementById: id => nodes[id],
       querySelector: selector => selector.startsWith('meta') ? { content: '' } : null } })
   runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1], context)
-  const { verification: views, revisions } = JSON.parse(data)
-  return { ...nodes, views, revisions, act: context.act }
+  const { verification: views, revisions, batch } = JSON.parse(data)
+  return { ...nodes, views, revisions, batch, act: context.act }
 }
+
+test('batch bookmarks keep the reference separate from the case brief and open linked evidence offline', async () => {
+  const html = buildPage()
+  const { main, drawer, batch, act } = page(html, '#batch/K055')
+  assert.equal(Object.keys(batch.cases).length, 72)
+  assert.equal(batch.card.total.exact.count, 72)
+  assert.equal(batch.initial.total.exact.count, 71)
+  assert.match(batch.desk, /716 项匹配待办/)
+  assert.equal(page(html, '#batch/constructor').main.innerHTML, main.innerHTML)
+  assert.doesNotMatch(main.innerHTML, /undefined|batch\/send:/)
+  for (const cmd of ['gap:0', 'action:0', 'compare', 'change', 'metrics', 'assist']) {
+    await act('batch/' + cmd)
+    assert.ok(drawer.open)
+    assert.doesNotMatch(drawer.innerHTML, /undefined|batch\/send:|\[object Object\]/)
+    if (cmd.includes(':')) assert.match(drawer.innerHTML, /本次原件[\s\S]*<details/)
+    if (cmd === 'metrics') assert.match(drawer.innerHTML, /K013/)
+    await act('close')
+  }
+  for (const [key, count] of [['dev', 48], ['holdout', 24], ['all', 72]]) {
+    await act('batch/' + key)
+    assert.equal(main.innerHTML.match(/class="batch-row"/g).length, count)
+  }
+})
 
 test('each offline change review resolves task origins and links to its baseline comparison', async () => {
   const html = buildPage()

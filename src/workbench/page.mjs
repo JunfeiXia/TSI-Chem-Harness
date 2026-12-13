@@ -8,6 +8,7 @@ import { engineeringChanges, reviewEngineering } from '../engineering.mjs'
 import { verificationIds, verificationDemo } from '../verification.mjs'
 import { demoInput, revisionIds } from '../dossier.mjs'
 import { changeDemo, changeScenarios } from '../change.mjs'
+import { batchData } from './batch-data.mjs'
 import { reviewDossier } from '../intake.mjs'
 import { diffDossiers } from '../core/revisions.mjs'
 import { reasons } from './revision-report.mjs'
@@ -90,7 +91,12 @@ const text = name => readFileSync(new URL(name, import.meta.url), 'utf8')
 let revisions
 let engineering
 let reports
-export function buildPage(token = '', index = loadPrecedents()) {
+let batch
+export function demoDesk() {
+  batch ??= batchData()
+  return batch.desk
+}
+export function buildPage(token = '', index = loadPrecedents(), enableAssist = false) {
   if (!/^[a-zA-Z0-9_-]*$/.test(token)) throw new TypeError('Invalid local token')
   if (!token && index.summary.loaded) throw new TypeError('Offline export excludes external data')
   reports ??= Object.fromEntries(catalog.targets.map(t => [t.id,
@@ -102,8 +108,9 @@ export function buildPage(token = '', index = loadPrecedents()) {
   engineering ??= engineeringSnapshots()
   const verification = Object.fromEntries(verificationIds.map(id => [id, verificationDemo(id)]))
   revisions ??= versionSamples()
+  batch ??= batchData()
   const data = JSON.stringify({ version: pkg.version, catalog, reports, plans, diagrams, engineering,
-    verification, revisions }).replaceAll('<', '\\u003c')
+    verification, revisions, batch, liveAssist: Boolean(token && enableAssist) }).replaceAll('<', '\\u003c')
   const page = `<title>TSI Chem · 化学研发工作台</title>
 <link rel="icon" href="data:,">
 <style>${text('ui.css')}
@@ -111,7 +118,8 @@ ${text('plan.css')}
 ${text('engineering.css')}
 ${text('verification.css')}
 ${text('versions.css')}
-${text('change.css')}</style></head>
+${text('change.css')}
+${text('batch.css')}</style></head>
 <body>
 <header id="header"></header>
 <main id="main"></main>
@@ -125,6 +133,7 @@ ${text('engineering-ui.js')}
 ${text('verification-ui.js')}
 ${text('versions-ui.js')}
 ${text('change-ui.js')}
+${text('batch-ui.js')}
 openBookmark()
 render()</script>
 </body></html>`

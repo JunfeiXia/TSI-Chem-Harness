@@ -1,6 +1,8 @@
 # TSI Chem Harness
 
-面向有机合成与精细化工研发的 DeepSeek Harness 只读插件。`0.1.0-alpha.10` 默认提供九种工具，配置 ORD 摘要后共十种。
+面向有机合成与精细化工研发的 DeepSeek Harness 只读插件。`0.1.0-alpha.11` 默认提供十种工具，配置 ORD 摘要后共十一种。
+
+- **[批量验证与量化评估](docs/batch.md)** 用 [72 个虚构案例](docs/challenge.md)检查换商、设备、产线和复合变更。核对冲突漏报、齐备误报、旧意见沿用和岗位重审，按责任人查看[评审协作台](docs/desk.md)。[DeepSeek 评审辅助](docs/assistant.md)仅能为公开案例选择优先核对的事项和依据，默认使用本机规则。
 
 - **[工程变更与独立复核](docs/change.md)** 指派[六个岗位](docs/review-scope.md)，逐项绑定档案版本与原件。补证后核对哪些意见能沿用，分别发放[独立盲卷](docs/independent.md)，处理分歧并登记关闭。工作台提供六个虚构场景，正式留痕仅由本机命令完成。
 
@@ -26,6 +28,8 @@
 ## 打开 P4 工作台
 
 在源码仓库使用 Node.js 24.9 或更新版本运行 `npm run workbench`，打开 [http://127.0.0.1:4196/](http://127.0.0.1:4196/)。也可运行 `npm run workbench -- --export workbench.html`，在浏览器直接打开新生成的离线文件。
+
+从[批量验证 K055](http://127.0.0.1:4196/#batch/K055)查看复合变更。点击「指标与首轮差异」核对 K013 的标签修订，点击具体缺口追查原件。`npm run batch -- ../checks-47` 在新目录生成两次计分、案例清单和协作台。`npm run assist -- K055` 与 DSH 工具 `tsi_chem_assist_change` 的 `{"caseId":"K055"}` 返回相同本机建议。需要模型时按[显式启用步骤](docs/batch.md)逐例确认。
 
 先看[换商前后 R1 → R2](http://127.0.0.1:4196/#versions/R1/R2)。T2 直接使用变更批次，T3 接收其产物。再比较 R2 → R3 的四份补证和 R3 → R4 的跨步超领。「对比两个文件」支持本机 Excel 与 JSON 混合预览。正式[留版与差异报告](docs/revisions.md)由本机命令生成。
 

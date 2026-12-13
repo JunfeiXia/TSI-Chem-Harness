@@ -23,6 +23,10 @@ export { appendRevision, readRevision, listRevisions, compareRevisions, diffDoss
 export { reviewRoles, reviewScopes } from './core/review-scope.mjs'
 export { changeDemo, changeScenarios, changeSummary } from './change.mjs'
 export { changePacket, readChange, submitChange } from './core/change-store.mjs'
+export { challengeIds, caseReview } from './batch.mjs'
+export { batchPredictions, evaluateBatch, scoreBatch } from './core/scorecard.mjs'
+export { buildDesk, projectDesk } from './core/desk.mjs'
+export { assistChange, runHostedAssist, runLiveAssist } from './core/assistant.mjs'
 
 // Adapters are trusted code supplied at composition time, never loaded from tool arguments.
 export function createHarness({ provider = synthetic } = {}) {

@@ -6,6 +6,8 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { apply, createHarness, inject, name } from '../src/dsh/index.mjs'
 import { changeSummary } from '../src/change.mjs'
+import { challengeIds } from '../src/batch.mjs'
+import { assistChange } from '../src/core/assistant.mjs'
 import {
   compareDemoRevisions, compareRoutes, lineageDemo, scaleupDemo, reviewEngineering, reviewPlan, loadPrecedents,
 } from '../src/index.mjs'
@@ -16,7 +18,7 @@ const lineageCases = ['baseline', 'overdraw', 'merge-mismatch', 'recycle-gap', '
   'resource-clash', 'transfer', 'combined']
 const demoNames = ['tsi_chem_review_demo', 'tsi_chem_review_scaleup', 'tsi_chem_review_lineage',
   'tsi_chem_compare_routes', 'tsi_chem_plan_routes', 'tsi_chem_review_engineering', 'tsi_chem_verify_dossier',
-  'tsi_chem_compare_revisions', 'tsi_chem_review_change']
+  'tsi_chem_compare_revisions', 'tsi_chem_review_change', 'tsi_chem_assist_change']
 const active = { signal: new AbortController().signal }
 
 function mount(summaryPath) {
@@ -296,6 +298,28 @@ test('revision comparisons reject equal IDs, local data and invalid raw argument
       name: 'TypeError', message: 'Expected two different built-in revision IDs.',
     })
   }
+})
+
+test('assistant serves only grounded local briefs for the frozen public challenge IDs', async () => {
+  const tool = registeredTool(9)
+  assert.deepEqual(tool.parameters.required, ['caseId'])
+  assert.deepEqual(tool.parameters.properties.caseId.enum, challengeIds())
+  assert.equal(tool.parameters.additionalProperties, false)
+  for (const caseId of challengeIds()) {
+    const result = await tool.execute({ caseId }, active)
+    assert.equal(result.authorized, false)
+    assert.equal(result.mode, 'local')
+    assert.equal(result.source, 'local')
+    assert.deepEqual(Object.keys(result).sort(), tool.output.schema.required.toSorted())
+    assert.deepEqual(JSON.parse(tool.output.render({ caseId }, result)[0].text), assistChange(caseId))
+    assert.doesNotMatch(JSON.stringify(result), /"expected"|"reviewer"|"opinion"|"secret"|"binding"/)
+  }
+  for (const invalid of [null, [], {}, 'K001', { caseId: '../private' }, { caseId: ['K001'] },
+    { caseId: 'K073' }, { caseId: 'k001' }, { get caseId() { throw new Error('private') } },
+    ...['path', 'url', 'prompt', 'expected', 'live', 'status', 'vote', 'authorized'].map(k => ({ caseId: 'K001', [k]: true }))]) {
+    await assert.rejects(tool.execute(invalid, active), /Expected one public/)
+  }
+  await assert.rejects(tool.execute({ caseId: 'K001' }, { signal: AbortSignal.abort() }), { name: 'AbortError' })
 })
 
 test('six change scenarios expose review summaries only, including dispute and closure', async () => {

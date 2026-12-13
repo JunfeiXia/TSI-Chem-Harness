@@ -77,6 +77,13 @@ async function main([mode, ...args]) {
   const [store, id, key, file] = args
   if (mode === 'demo' && args.length === 1) return demo(store)
   if (mode === 'status' && args.length === 2) return readChange(store, id)
+  if (mode === 'desk' && args.length >= 3 && /\.html$/i.test(id)) {
+    const { buildDesk } = await import('./core/desk.mjs')
+    const { renderDesk } = await import('./workbench/desk.mjs')
+    const desk = buildDesk(store, args.slice(2))
+    write(id, renderDesk(desk))
+    return { ...desk.summary, authorized: false }
+  }
   if (mode === 'report' && args.length === 3 && /\.html$/i.test(key)) {
     const { renderChangeReport } = await import('./workbench/change-report.mjs')
     const result = readChange(store, id)
@@ -100,6 +107,7 @@ try {
   if (error.message === '参数错误') {
     console.error('change demo NEW_DIR | status STORE ID | form STORE ID ROLE OUT.html')
     console.error('change report STORE ID OUT.html')
+    console.error('change desk STORE OUT.html ID [ID ...]')
     console.error('change submit STORE ID new|HEAD COMMAND.json')
   }
   process.exitCode = 2

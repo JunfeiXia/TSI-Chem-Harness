@@ -4,7 +4,8 @@ import { randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
 import { fileURLToPath } from 'node:url'
 import { Worker } from 'node:worker_threads'
-import { buildPage } from './page.mjs'
+import { buildPage, demoDesk } from './page.mjs'
+import { challengeIds } from '../batch.mjs'
 import { loadPrecedents } from '../core/precedents.mjs'
 
 const engine = fileURLToPath(new URL('../../tools/chem/engine.py', import.meta.url))
@@ -89,7 +90,7 @@ function preview(body, response) {
   })
 }
 
-async function handleQuery(req, res, python, index) {
+async function handleQuery(req, res, python, index, ask) {
   const isPreview = req.url === '/api/dossier'
   const limit = isPreview ? maxPreview : maxRequest
   const tooLarge = [413, { error: 'request_too_large' }]
@@ -105,6 +106,11 @@ async function handleQuery(req, res, python, index) {
   let data
   try {
     const text = new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks))
+    if (req.url === '/api/assist') {
+      const match = /^"(K[0-9]{3})"$/.exec(text)
+      if (!match || res.destroyed) return [400, { error: 'invalid_request' }]
+      return ask(match[1])
+    }
     if (req.url === '/api/precedents') {
       // A fixed tuple admits no path, source selector or duplicate keys.
       const args = JSON.parse(text)
@@ -133,10 +139,17 @@ async function handleQuery(req, res, python, index) {
   return match(python, JSON.stringify(data), res)
 }
 
-export function createWorkbenchServer(indexPath = process.env.TSI_ORD_INDEX) {
+export function createWorkbenchServer(indexPath = process.env.TSI_ORD_INDEX, assist) {
   const token = randomBytes(32).toString('hex')
   const index = loadPrecedents(indexPath)
-  const html = buildPage(token, index)
+  const html = buildPage(token, index, Boolean(assist))
+  let remaining = 4
+  async function ask(id) {
+    if (!challengeIds().includes(id)) return [400, { error: 'invalid_request' }]
+    if (!remaining) return [429, { error: 'limit' }]
+    remaining--
+    return [200, await assist(id)]
+  }
   const python = process.env.TSI_CHEM_PYTHON || 'python'
   let running = 0
   const server = createServer({ headersTimeout: 5_000, requestTimeout: 10_000 }, async (req, res) => {
@@ -149,12 +162,13 @@ export function createWorkbenchServer(indexPath = process.env.TSI_ORD_INDEX) {
     res.setHeader('X-Content-Type-Options', 'nosniff')
     res.setHeader('Referrer-Policy', 'no-referrer')
     if (req.headers.host !== host) return send(403, { error: 'forbidden' })
-    if (req.method === 'GET' && req.url === '/') {
+    if (req.method === 'GET' && (req.url === '/' || req.url === '/desk')) {
       res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
-      return res.end(html)
+      return res.end(req.url === '/' ? html : demoDesk())
     }
-    if (req.method !== 'POST' || !['/api/match', '/api/precedents', '/api/dossier'].includes(req.url)) {
+    if (req.method !== 'POST' || (!['/api/match', '/api/precedents', '/api/dossier'].includes(req.url) &&
+        !(assist && req.url === '/api/assist'))) {
       return send(404, { error: 'not_found' })
     }
     if (req.headers.origin !== 'http://' + host || req.headers['x-tsi-token'] !== token) {
@@ -166,7 +180,7 @@ export function createWorkbenchServer(indexPath = process.env.TSI_ORD_INDEX) {
     if (running >= maxConcurrent) return send(429, { error: 'busy' })
     running++
     try {
-      const result = await handleQuery(req, res, python, index)
+      const result = await handleQuery(req, res, python, index, ask)
       if (!res.destroyed) send(...result)
     } catch {
       if (!res.destroyed && !res.headersSent) send(...unavailable)
