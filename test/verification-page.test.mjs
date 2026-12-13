@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createContext, runInContext } from 'node:vm'
-import { verificationDemo, verificationIds } from '../src/index.mjs'
+import { compareDemoRevisions, revisionIds, verificationDemo, verificationIds } from '../src/index.mjs'
 import { buildPage } from '../src/workbench/page.mjs'
 
 // Exercise the actual inline script with minimal DOM sinks. Browser layout
@@ -15,8 +15,29 @@ function page(html, hash) {
     document: { addEventListener() {}, getElementById: id => nodes[id],
       querySelector: selector => selector.startsWith('meta') ? { content: '' } : null } })
   runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1], context)
-  return { ...nodes, views: JSON.parse(data).verification, act: context.act }
+  const { verification: views, revisions } = JSON.parse(data)
+  return { ...nodes, views, revisions, act: context.act }
 }
+
+test('offline revision bookmarks use only public fixtures, including the fallback pair', async () => {
+  const html = buildPage()
+  const { main, drawer, revisions, act } = page(html, '#versions/R1/R2')
+  assert.equal(Object.keys(revisions.comparisons).length, 20)
+  for (const from of revisionIds) for (const to of revisionIds) {
+    if (from !== to) assert.deepEqual(revisions.comparisons[from + '/' + to], compareDemoRevisions(from, to))
+  }
+  assert.match(main.innerHTML, /T2<\/b> 直接影响/)
+  assert.match(main.innerHTML, /T3<\/b> 下游影响/)
+  assert.equal(page(html, '#versions/constructor/R9').main.innerHTML, main.innerHTML)
+  assert.match(page(html, '#versions/R2/R3').main.innerHTML, /已恢复覆盖 · 4 项/)
+  await act('versions/after:missing')
+  assert.equal(drawer.open, undefined)
+  await act('versions/after:equipment.fit.T2')
+  assert.match(drawer.innerHTML, /C2/)
+  await act('versions/import')
+  assert.match(drawer.innerHTML, /离线版/)
+  assert.doesNotMatch(drawer.innerHTML, /type="file"/)
+})
 
 test('offline verification page preserves only the 16 fixed exercises and resolves every proof', async () => {
   const { main, header, drawer, act, views } = page(buildPage(), '#verification/V10')

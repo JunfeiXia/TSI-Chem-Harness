@@ -1,0 +1,62 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+.versions .scope h2 { font-size:23px }
+.versions .scope>.row { gap:16px; flex-wrap:wrap }
+.version-grid { display:grid; grid-template-columns:minmax(0,2fr) minmax(330px,1fr); gap:18px; align-items:start }
+.version-main { min-width:0; display:grid; gap:18px }
+.version-pair { display:grid; grid-template-columns:minmax(0,1fr) 64px minmax(0,1fr) }
+.version-side { padding:22px 28px; display:grid; gap:10px }
+.version-side .row { justify-content:space-between }
+.version-side select { width:100%; font-size:16px; font-weight:600 }
+.version-side strong { font-size:17px }
+.version-side button { justify-self:start }
+.version-arrow { color:var(--good); display:grid; place-items:center }
+.version-impact { grid-column:1/-1; background:#f5faf9; padding:14px 28px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap }
+.version-impact .row { flex-wrap:wrap }
+.step-chip { background:#e8eef0; color:#536771; display:inline-flex; gap:6px; padding:5px 10px; border-radius:6px; font-size:12px }
+.step-chip.direct { background:#ffefd1; color:#8a5305 }
+.step-chip.inherited { background:#e0efff; color:#275684 }
+.change-list,.audit-list { padding:0 24px 10px }
+.changed-record { padding:16px 0 }
+.changed-record+.changed-record,.version-check+.version-check { border-top:1px solid var(--line) }
+.changed-record .tag { font-size:11px }
+.field-row { display:grid; align-items:center; grid-template-columns:22% 1fr 16px 1fr; gap:12px; padding-top:10px }
+.field-row svg { color:#8ba1aa }
+.field-row code { font-size:14px; min-width:0 }
+.field-row code:last-child { color:var(--good); font-weight:600 }
+.version-check { display:flex; width:100%; text-align:left; justify-content:flex-start; gap:12px; padding:15px 0 }
+.version-check small { display:block; margin-top:4px; font-size:12px }
+.version-check .badge { margin-left:auto; flex-shrink:0 }
+.version-check svg { color:var(--muted) }
+.audit-list .link { border-top:1px solid var(--line); padding-top:18px; width:100%; justify-content:flex-start }
+.audit-list h3 { margin-top:15px; font-size:14px }
+.file-compare label { font-weight:600; display:block; margin:20px 0 }
+.file-compare input { font-weight:400; display:block; width:100%; margin-top:8px; padding:10px; border:1px solid var(--line); border-radius:8px }
+.file-compare .primary { margin-top:14px }
+.file-compare button:disabled { opacity:.6 }
+@media(max-width:1600px) { nav { gap:1.1vw } }
+@media(max-width:1395px) { nav svg { display:none } }
+@media(max-width:1100px) { nav { gap:6px } }
+@media(max-width:960px) {
+  nav { gap:14px }
+  nav button { flex-shrink:0 }
+  .version-grid { grid-template-columns:100% }
+}
+@media(max-width:640px) {
+  .version-grid,.version-main { gap:12px }
+  .versions .scope h2 { font-size:18px }
+  .versions .scope>.row { gap:10px }
+  .versions .primary { height:32px; font-size:12px }
+  .version-pair { grid-template-columns:minmax(0,1fr) 18px minmax(0,1fr) }
+  .version-side { padding:14px 10px }
+  .version-side .row { gap:2px; flex-wrap:wrap }
+  .version-side .badge { font-size:11px; padding:3px 6px }
+  .version-side select { font-size:12px; padding-inline:3px }
+  .version-side small { font-size:11px }
+  .version-side strong { font-size:14px }
+  .version-impact { padding:12px }
+  .version-impact .row { gap:6px }
+  .step-chip { font-size:11px; padding:4px 6px }
+  .change-list,.audit-list { padding:0 14px 8px }
+  .field-row { gap:6px }
+  .field-row code { font-size:12px }
+}

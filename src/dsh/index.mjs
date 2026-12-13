@@ -6,7 +6,7 @@ import {
   compareRoutes, createHarness, lineageDemo, lineageScenarios, routeModes, routeSites,
   engineeringChanges, loadPrecedents, planSupplies, reviewEngineering, reviewPlan,
   scaleupDemo, scaleupScenarios, scenarios, targetIds,
-  verificationIds, verificationDemo,
+  verificationIds, verificationDemo, compareDemoRevisions, revisionIds,
 } from '../index.mjs'
 
 export { createHarness }
@@ -82,6 +82,9 @@ function registerSummary(ctx, path) {
 }
 
 const reviewStatus = { type: 'string', enum: ['REVIEWABLE', 'NEEDS_REVIEW', 'CONFLICT'] }
+const closed = properties => ({
+  type: 'object', properties, required: Object.keys(properties), additionalProperties: false,
+})
 
 function gapSchema(contract, policy, domains) {
   return {
@@ -279,9 +282,6 @@ function registerEngineering(ctx) {
   const choices = { targetId: targetIds, supply: planSupplies, change: engineeringChanges, site: routeSites }
   const properties = enumProperties(choices)
   const { targetId, ...options } = properties
-  const closed = properties => ({
-    type: 'object', properties, required: Object.keys(properties), additionalProperties: false,
-  })
   const string = { type: 'string' }
   const ids = { type: 'array', items: string }
   const domains = ['supply', 'handoff', 'equipment', 'compliance', 'lineage']
@@ -352,6 +352,69 @@ function registerDossier(ctx) {
   })
 }
 
+// Keep the field index and all outstanding findings, excluding source values,
+// scope attestations and any facility for opening user-supplied dossiers.
+function revisionSummary(from, to) {
+  const { contract, dossierId, synthetic, authorized, before, after, changes, findings, unresolved,
+    directSteps, downstreamSteps, affectedSteps, globalChanged } = compareDemoRevisions(from, to)
+  const overview = ({ digest, status, domains }) => ({ digest, status, domains })
+  return {
+    contract, dossierId, synthetic, authorized, from, to,
+    before: overview(before), after: overview(after),
+    changes: changes.map(({ table, ref, kind, fields }) => ({
+      table, ref, kind, fields: fields.map(field => field.key),
+    })),
+    directSteps, downstreamSteps, affectedSteps, globalChanged,
+    resolved: findings.filter(f => f.before && f.before.status !== 'PASS' && f.after?.status === 'PASS')
+      .map(f => f.id),
+    unresolved,
+  }
+}
+
+function registerRevisions(ctx) {
+  const choices = { from: revisionIds, to: revisionIds }
+  const properties = enumProperties(choices)
+  const string = { type: 'string' }
+  const ids = { type: 'array', items: string }
+  const domains = ['balance', 'impurity', 'equipment', 'supply', 'compliance']
+  const overview = closed({
+    digest: string, status: reviewStatus,
+    domains: closed(Object.fromEntries(domains.map(domain => [domain, reviewStatus]))),
+  })
+  ctx.tools.register({
+    name: 'tsi_chem_compare_revisions',
+    description: 'Compare two different built-in fictional revisions R1–R5 in order. Summarizes changed fields, affected steps and review gaps. Read-only, no paths, local files or authorization.',
+    parameters: closed(properties),
+    output: {
+      schema: closed({
+        contract: { type: 'string', const: 'tsi.revision-diff/1' }, dossierId: string,
+        synthetic: { type: 'boolean', const: true }, authorized: { type: 'boolean', const: false },
+        ...properties, before: overview, after: overview,
+        changes: { type: 'array', items: closed({
+          table: string, ref: string, kind: { type: 'string', enum: ['added', 'removed', 'changed'] }, fields: ids,
+        }) },
+        directSteps: ids, downstreamSteps: ids, affectedSteps: ids, globalChanged: { type: 'boolean' },
+        resolved: ids,
+        unresolved: { type: 'array', items: closed({
+          id: string, domain: { type: 'string', enum: domains },
+          step: { description: 'Affected step ID or null for a finding without a single step.' },
+          status: { type: 'string', enum: ['BLOCK', 'UNKNOWN', 'CONDITIONAL'] },
+          reason: string, refs: ids,
+        }) },
+      }),
+      render(_args, value) { return [{ type: 'text', text: JSON.stringify(value) }] },
+    },
+    async execute(args, exec) {
+      exec.signal.throwIfAborted()
+      const selected = parseRouteArgs(args, choices, 'from')
+      if (!selected || !Object.hasOwn(selected, 'to') || selected.from === selected.to) {
+        throw new TypeError('Expected two different built-in revision IDs.')
+      }
+      return revisionSummary(selected.from, selected.to)
+    },
+  })
+}
+
 export function apply(ctx) {
   registerDemo(ctx, 'tsi_chem_review_demo',
     'Review one built-in synthetic chemistry dossier. Read-only demo, never an operational approval. No user data or paths accepted.',
@@ -368,5 +431,6 @@ export function apply(ctx) {
   registerPlans(ctx)
   registerEngineering(ctx)
   registerDossier(ctx)
+  registerRevisions(ctx)
   registerSummary(ctx, process.env.TSI_ORD_SUMMARY)
 }

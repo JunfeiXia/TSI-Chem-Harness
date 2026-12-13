@@ -5,14 +5,17 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { apply, createHarness, inject, name } from '../src/dsh/index.mjs'
-import { compareRoutes, lineageDemo, scaleupDemo, reviewEngineering, reviewPlan, loadPrecedents } from '../src/index.mjs'
+import {
+  compareDemoRevisions, compareRoutes, lineageDemo, scaleupDemo, reviewEngineering, reviewPlan, loadPrecedents,
+} from '../src/index.mjs'
 
 const scenarios = ['baseline', 'transfer', 'conflict', 'unknown']
 const scaleupCases = ['baseline', 'handoff-gap', 'equipment-gap', 'compliance-gap', 'transfer', 'combined']
 const lineageCases = ['baseline', 'overdraw', 'merge-mismatch', 'recycle-gap', 'rework-loop',
   'resource-clash', 'transfer', 'combined']
 const demoNames = ['tsi_chem_review_demo', 'tsi_chem_review_scaleup', 'tsi_chem_review_lineage',
-  'tsi_chem_compare_routes', 'tsi_chem_plan_routes', 'tsi_chem_review_engineering', 'tsi_chem_verify_dossier']
+  'tsi_chem_compare_routes', 'tsi_chem_plan_routes', 'tsi_chem_review_engineering', 'tsi_chem_verify_dossier',
+  'tsi_chem_compare_revisions']
 const active = { signal: new AbortController().signal }
 
 function mount(summaryPath) {
@@ -245,6 +248,55 @@ test('engineering review rejects paths, overrides and invalid enum values withou
   }
 })
 
+test('all 20 directed demo comparisons expose field names, impact and open findings without dossier values', async () => {
+  const tool = registeredTool(7)
+  const ids = ['R1', 'R2', 'R3', 'R4', 'R5']
+  assert.deepEqual(tool.parameters.required, ['from', 'to'])
+  assert.equal(tool.parameters.additionalProperties, false)
+  for (const key of ['from', 'to']) assert.deepEqual(tool.parameters.properties[key].enum, ids)
+  const schema = tool.output.schema
+  assert.equal(schema.additionalProperties, false)
+  assert.equal(schema.properties.authorized.const, false)
+  assert.equal(schema.properties.synthetic.const, true)
+  for (const from of ids) for (const to of ids) {
+    if (from === to) continue
+    const args = Object.freeze({ from, to })
+    const result = await tool.execute(args, active)
+    const full = compareDemoRevisions(from, to)
+    const { scopes: leftScopes, ...before } = full.before
+    const { scopes: rightScopes, ...after } = full.after
+    assert.deepEqual(result, {
+      contract: 'tsi.revision-diff/1', dossierId: 'E1', synthetic: true, authorized: false, from, to,
+      before, after,
+      changes: full.changes.map(({ table, ref, kind, fields }) => ({
+        table, ref, kind, fields: fields.map(f => f.key),
+      })),
+      directSteps: full.directSteps, downstreamSteps: full.downstreamSteps, affectedSteps: full.affectedSteps,
+      globalChanged: full.globalChanged,
+      resolved: full.findings.filter(f => f.kind === 'changed' && f.before.status !== 'PASS' &&
+        f.after.status === 'PASS').map(f => f.id),
+      unresolved: full.unresolved,
+    })
+    assert.deepEqual(Object.keys(result).sort(), [...schema.required].sort())
+    assert.deepEqual(JSON.parse(tool.output.render(args, result)[0].text), result)
+  }
+})
+
+test('revision comparisons reject equal IDs, local data and invalid raw arguments without echoing them', async () => {
+  const tool = registeredTool(7)
+  const valid = { from: 'R1', to: 'R2' }
+  for (const args of [null, [], {}, 'R1', { from: 'R1' }, { to: 'R2' }, { from: 'R1', to: 'R1' },
+    { from: 'R1', to: 'R6' }, { from: 'r1', to: 'R2' }, { from: ['R1'], to: 'R2' },
+    { from: '../secret', to: 'R2' }, { from: 'R1', to: '../secret' },
+    { ...valid, path: 'secret' }, { ...valid, tables: {} }, { ...valid, authorized: true },
+    Object.create(valid), { ...valid, [Symbol('secret')]: 1 },
+    { ...valid, get from() { throw new Error('secret') } }, { ...valid, get to() { throw new Error('secret') } }]) {
+    await assert.rejects(tool.execute(args, active), {
+      name: 'TypeError', message: 'Expected two different built-in revision IDs.',
+    })
+  }
+})
+
 test('cancelled calls do not dispatch', async () => {
   for (const tool of mount()) {
     const args = tool.parameters.properties.targetId ? { targetId: 'BA' } : { scenario: 'baseline' }
@@ -284,6 +336,10 @@ test('verified external ORD summary is loaded once and exposed without tool argu
     const tools = mount(copy)
     unlinkSync(copy)
     assert.deepEqual(tools.map(tool => tool.name), [...demoNames, 'tsi_chem_review_ord'])
+    const diff = await tools[7].execute({ from: 'R2', to: 'R3' }, active)
+    assert.equal(diff.authorized, false)
+    assert.equal(diff.resolved.length, 4)
+    assert.deepEqual(diff.unresolved, [])
     assert.deepEqual(await tools[1].execute({ scenario: 'transfer' }, active), scaleupDemo('transfer'))
     assert.deepEqual(await tools[2].execute({ scenario: 'transfer' }, active), lineageDemo('transfer'))
     const routes = await tools[3].execute({ targetId: 'BA' }, active)

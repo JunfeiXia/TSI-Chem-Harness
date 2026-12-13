@@ -6,6 +6,11 @@ import { routeFixture } from '../providers/route-evidence.mjs'
 import { planRoutes, planSupplies } from '../core/planner.mjs'
 import { engineeringChanges, reviewEngineering } from '../engineering.mjs'
 import { verificationIds, verificationDemo } from '../verification.mjs'
+import { demoInput, revisionIds } from '../dossier.mjs'
+import { reviewDossier } from '../intake.mjs'
+import { diffDossiers } from '../core/revisions.mjs'
+import { reasons } from './revision-report.mjs'
+import intake from '../providers/intake.json' with { type: 'json' }
 import { reviewPlan } from '../planning.mjs'
 import { loadPrecedents } from '../core/precedents.mjs'
 import pkg from '../../package.json' with { type: 'json' }
@@ -68,7 +73,19 @@ function engineeringSnapshots() {
   return { views, rows }
 }
 
+function versionSamples() {
+  const versions = Object.fromEntries(revisionIds.map(id => [id, reviewDossier(demoInput(id))]))
+  const comparisons = {}
+  for (const from of revisionIds) for (const to of revisionIds) {
+    if (from !== to) comparisons[from + '/' + to] = diffDossiers(versions[from], versions[to])
+  }
+  const files = Object.fromEntries(['template', 'example'].map(id => [id,
+    readFileSync(new URL('../../templates/' + id + '.xlsx', import.meta.url), 'base64')]))
+  return { versions, comparisons, files, sheets: intake.sheets, reasons }
+}
+
 const text = name => readFileSync(new URL(name, import.meta.url), 'utf8')
+let revisions
 let engineering
 let reports
 export function buildPage(token = '', index = loadPrecedents()) {
@@ -82,13 +99,16 @@ export function buildPage(token = '', index = loadPrecedents()) {
     planRoutes(t.id).molecules.map(m => [m.id, m.svg])))
   engineering ??= engineeringSnapshots()
   const verification = Object.fromEntries(verificationIds.map(id => [id, verificationDemo(id)]))
-  const data = JSON.stringify({ version: pkg.version, catalog, reports, plans, diagrams, engineering, verification }).replaceAll('<', '\\u003c')
+  revisions ??= versionSamples()
+  const data = JSON.stringify({ version: pkg.version, catalog, reports, plans, diagrams, engineering,
+    verification, revisions }).replaceAll('<', '\\u003c')
   const page = `<title>TSI Chem · 化学研发工作台</title>
 <link rel="icon" href="data:,">
 <style>${text('ui.css')}
 ${text('plan.css')}
 ${text('engineering.css')}
-${text('verification.css')}</style></head>
+${text('verification.css')}
+${text('versions.css')}</style></head>
 <body>
 <header id="header"></header>
 <main id="main"></main>
@@ -100,6 +120,7 @@ ${text('verification.css')}</style></head>
 ${text('plan-ui.js')}
 ${text('engineering-ui.js')}
 ${text('verification-ui.js')}
+${text('versions-ui.js')}
 openBookmark()
 render()</script>
 </body></html>`

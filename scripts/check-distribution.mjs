@@ -26,6 +26,12 @@ const dist = [
   'docs/verification.md', 'docs/verification-model.md', 'docs/adjudication.md', 'docs/dialogue.md',
   'src/core/verification.mjs', 'src/providers/verification.mjs', 'src/verification.mjs',
   'src/workbench/verification-ui.js', 'src/workbench/verification.css',
+  'docs/intake.md', 'docs/multilot.md', 'docs/revisions.md',
+  'src/providers/intake.json', 'src/providers/dossier-example.json',
+  'src/core/intake-file.mjs', 'src/core/multilot.mjs', 'src/core/revisions.mjs',
+  'src/intake.mjs', 'src/dossier.mjs', 'src/dossier-cli.mjs', 'tools/intake/read_xlsx.py',
+  'templates/template.xlsx', 'templates/example.xlsx', 'src/workbench/preview.mjs',
+  'src/workbench/versions-ui.js', 'src/workbench/versions.css', 'src/workbench/revision-report.mjs',
   'src/providers/steps.json', 'src/providers/literature.mjs', 'src/workbench/plan-ui.js', 'src/workbench/plan.css',
   'src/dsh/index.mjs', 'src/index.mjs', 'src/providers/synthetic.mjs'
 ]
@@ -42,6 +48,8 @@ const repo = [...dist, '.gitattributes', '.gitignore', '.github/workflows/ci.yml
   'tools/evaluation/adjudication.mjs', 'tools/evaluation/dialogue.mjs', 'tools/evaluation/sheet.mjs',
   'tools/evaluation/verify.mjs', 'test/adjudication.test.mjs', 'test/dialogue.test.mjs',
   'test/verification.test.mjs', 'test/verification-page.test.mjs', 'test/sheet.test.mjs', 'test/verify.test.mjs',
+  'test/intake.test.mjs', 'test/multilot.test.mjs', 'test/revisions.test.mjs', 'test/preview.test.mjs',
+  'test/xlsx.test.mjs', 'test/revision-report.test.mjs',
   'tools/chem/test_engine.py', 'test/routes.test.mjs', 'test/server.test.mjs', 'test/workbench.test.mjs',
   'tools/ord/audit.py', 'tools/ord/records.py', 'tools/ord/requirements.txt', 'tools/ord/test_audit.py']
 

@@ -3,11 +3,14 @@ import childProcess from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
 import { fileURLToPath } from 'node:url'
+import { Worker } from 'node:worker_threads'
 import { buildPage } from './page.mjs'
 import { loadPrecedents } from '../core/precedents.mjs'
 
 const engine = fileURLToPath(new URL('../../tools/chem/engine.py', import.meta.url))
 const maxRequest = 2048
+// Two 4 MiB files, base64-encoded, plus a small JSON tuple envelope.
+const maxPreview = 2 * 4 * Math.ceil((4 * 1024 * 1024) / 3) + 128
 const maxResponse = 1024 * 1024
 const maxConcurrent = 2
 const unavailable = [503, { error: 'engine_unavailable' }]
@@ -58,16 +61,47 @@ function match(python, body, response) {
   })
 }
 
+// Parsing two workbooks can block on local Python processes. Keep the event
+// loop responsive and hold the concurrency slot until the worker has exited.
+function preview(body, response) {
+  return new Promise(resolve => {
+    const bytes = Uint8Array.from(body)
+    const worker = new Worker(new URL('./preview.mjs', import.meta.url), {
+      workerData: bytes, transferList: [bytes.buffer], execArgv: [],
+      resourceLimits: { maxOldGenerationSizeMb: 128 },
+      env: Object.fromEntries(Object.entries(process.env).filter(([name]) =>
+        /^(TSI_INTAKE_PYTHON|PATH|PATHEXT|SYSTEMROOT|WINDIR|TEMP|TMP|LANG|LC_ALL)$/i.test(name)))
+    })
+    let result = unavailable
+    const stop = () => { void worker.terminate() }
+    const timeout = setTimeout(() => {
+      result = [504, { error: 'engine_timeout' }]
+      stop()
+    }, 35_000)
+    response.once('close', stop)
+    worker.once('message', value => { result = value })
+    worker.once('error', () => { result = unavailable })
+    worker.once('exit', () => {
+      clearTimeout(timeout)
+      response.off('close', stop)
+      resolve(result)
+    })
+  })
+}
+
 async function handleQuery(req, res, python, index) {
+  const isPreview = req.url === '/api/dossier'
+  const limit = isPreview ? maxPreview : maxRequest
   const tooLarge = [413, { error: 'request_too_large' }]
-  if (Number(req.headers['content-length']) > maxRequest) return tooLarge
+  if (Number(req.headers['content-length']) > limit) return tooLarge
   const chunks = []
   let size = 0
   for await (const chunk of req.iterator({ destroyOnReturn: false })) {
     size += chunk.length
-    if (size > maxRequest) return tooLarge
+    if (size > limit) return tooLarge
     chunks.push(chunk)
   }
+  if (isPreview) return res.destroyed ? unavailable : preview(Buffer.concat(chunks), res)
   let data
   try {
     const text = new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks))
@@ -120,7 +154,7 @@ export function createWorkbenchServer(indexPath = process.env.TSI_ORD_INDEX) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
       return res.end(html)
     }
-    if (req.method !== 'POST' || !['/api/match', '/api/precedents'].includes(req.url)) {
+    if (req.method !== 'POST' || !['/api/match', '/api/precedents', '/api/dossier'].includes(req.url)) {
       return send(404, { error: 'not_found' })
     }
     if (req.headers.origin !== 'http://' + host || req.headers['x-tsi-token'] !== token) {
@@ -132,7 +166,8 @@ export function createWorkbenchServer(indexPath = process.env.TSI_ORD_INDEX) {
     if (running >= maxConcurrent) return send(429, { error: 'busy' })
     running++
     try {
-      send(...await handleQuery(req, res, python, index))
+      const result = await handleQuery(req, res, python, index)
+      if (!res.destroyed) send(...result)
     } catch {
       if (!res.destroyed && !res.headersSent) send(...unavailable)
     } finally {

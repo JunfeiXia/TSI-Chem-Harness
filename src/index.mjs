@@ -16,6 +16,10 @@ export { reviewPlan } from './planning.mjs'
 export { engineeringChanges, reviewEngineering } from './engineering.mjs'
 export { verificationIds, verificationDemo } from './verification.mjs'
 export { verifyFacts } from './core/verification.mjs'
+export { reviewDossier } from './intake.mjs'
+export { readDossierFile } from './core/intake-file.mjs'
+export { compareDemoRevisions, revisionIds } from './dossier.mjs'
+export { appendRevision, readRevision, listRevisions, compareRevisions, diffDossiers } from './core/revisions.mjs'
 
 // Adapters are trusted code supplied at composition time, never loaded from tool arguments.
 export function createHarness({ provider = synthetic } = {}) {

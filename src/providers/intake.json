@@ -1,0 +1,140 @@
+{
+  "contract": "tsi.intake/1",
+  "sheets": [
+    {
+      "key": "scope",
+      "title": "申请",
+      "primary": "ref",
+      "columns": [
+        {"key":"ref","title":"申请编号","type":"code"},
+        {"key":"dossierId","title":"档案编号","type":"code"},
+        {"key":"kind","title":"数据类型","type":"enum","values":["synthetic","deidentified"]},
+        {"key":"authorizationRef","title":"授权档案号","type":"code","optional":true},
+        {"key":"site","title":"场地编号","type":"code"},
+        {"key":"line","title":"产线编号","type":"code"},
+        {"key":"process","title":"工艺版本","type":"code"},
+        {"key":"start","title":"核查起日","type":"date"},
+        {"key":"end","title":"核查止日","type":"date"}
+      ]
+    },
+    {
+      "key": "sources",
+      "title": "来料",
+      "primary": "ref",
+      "columns": [
+        {"key":"ref","title":"来料记录号","type":"code"},
+        {"key":"supplier","title":"供应商","type":"code"},
+        {"key":"lot","title":"来料批号","type":"code"},
+        {"key":"spec","title":"规格编号","type":"code"},
+        {"key":"amount","title":"可用质量","type":"decimal"},
+        {"key":"unit","title":"质量单位","type":"enum","values":["mg","g","kg"]},
+        {"key":"analyte","title":"杂质编号","type":"code","optional":true},
+        {"key":"method","title":"方法编号","type":"code","optional":true},
+        {"key":"low","title":"实测下限(%)","type":"decimal","optional":true},
+        {"key":"high","title":"实测上限(%)","type":"decimal","optional":true},
+        {"key":"state","title":"复核状态","type":"enum","values":["verified","pending","rejected","withdrawn"]},
+        {"key":"reviewer","title":"复核人","type":"code","optional":true}
+      ]
+    },
+    {
+      "key": "supply",
+      "title": "供应资质",
+      "primary": "ref",
+      "columns": [
+        {"key":"ref","title":"资质记录号","type":"code"},
+        {"key":"source","title":"来料记录号","type":"code"},
+        {"key":"supplier","title":"供应商","type":"code"},
+        {"key":"lot","title":"来料批号","type":"code"},
+        {"key":"spec","title":"规格编号","type":"code"},
+        {"key":"from","title":"有效起日","type":"date"},
+        {"key":"until","title":"有效止日","type":"date"},
+        {"key":"state","title":"复核状态","type":"enum","values":["verified","pending","rejected","withdrawn"]},
+        {"key":"reviewer","title":"复核人","type":"code","optional":true}
+      ]
+    },
+    {
+      "key": "steps",
+      "title": "工序",
+      "primary": "ref",
+      "columns": [
+        {"key":"ref","title":"工序编号","type":"code"},
+        {"key":"seq","title":"顺序号","type":"integer"},
+        {"key":"asset","title":"设备编号","type":"code"},
+        {"key":"lot","title":"产出批号","type":"code"},
+        {"key":"amount","title":"产出质量","type":"decimal"},
+        {"key":"residue","title":"余料质量","type":"decimal"},
+        {"key":"unit","title":"质量单位","type":"enum","values":["mg","g","kg"]},
+        {"key":"analyte","title":"杂质编号","type":"code","optional":true},
+        {"key":"method","title":"方法编号","type":"code","optional":true},
+        {"key":"low","title":"实测下限(%)","type":"decimal","optional":true},
+        {"key":"high","title":"实测上限(%)","type":"decimal","optional":true},
+        {"key":"min","title":"需求下限","type":"integer"},
+        {"key":"max","title":"需求上限","type":"integer"},
+        {"key":"volumeUnit","title":"容积单位","type":"enum","values":["mL","L"]},
+        {"key":"state","title":"复核状态","type":"enum","values":["verified","pending","rejected","withdrawn"]},
+        {"key":"reviewer","title":"复核人","type":"code","optional":true}
+      ]
+    },
+    {
+      "key": "uses",
+      "title": "领用",
+      "primary": "ref",
+      "columns": [
+        {"key":"ref","title":"领用编号","type":"code"},
+        {"key":"step","title":"工序编号","type":"code"},
+        {"key":"lot","title":"领用批号","type":"code"},
+        {"key":"amount","title":"领用质量","type":"decimal"},
+        {"key":"unit","title":"质量单位","type":"enum","values":["mg","g","kg"]},
+        {"key":"analyte","title":"杂质编号","type":"code","optional":true},
+        {"key":"method","title":"方法编号","type":"code","optional":true},
+        {"key":"low","title":"接收下限(%)","type":"decimal","optional":true},
+        {"key":"high","title":"接收上限(%)","type":"decimal","optional":true}
+      ]
+    },
+    {
+      "key": "equipment",
+      "title": "设备能力",
+      "primary": "ref",
+      "columns": [
+        {"key":"ref","title":"能力记录号","type":"code"},
+        {"key":"step","title":"工序编号","type":"code"},
+        {"key":"asset","title":"设备编号","type":"code"},
+        {"key":"min","title":"能力下限","type":"integer"},
+        {"key":"max","title":"能力上限","type":"integer"},
+        {"key":"volumeUnit","title":"容积单位","type":"enum","values":["mL","L"]},
+        {"key":"scopeKey","title":"范围摘要","type":"scopeKey","optional":true},
+        {"key":"state","title":"复核状态","type":"enum","values":["verified","pending","rejected","withdrawn"]},
+        {"key":"reviewer","title":"复核人","type":"code","optional":true}
+      ]
+    },
+    {
+      "key": "inspections",
+      "title": "设备检验",
+      "primary": "ref",
+      "columns": [
+        {"key":"ref","title":"检验记录号","type":"code"},
+        {"key":"step","title":"工序编号","type":"code"},
+        {"key":"asset","title":"设备编号","type":"code"},
+        {"key":"site","title":"场地编号","type":"code"},
+        {"key":"line","title":"产线编号","type":"code"},
+        {"key":"from","title":"有效起日","type":"date"},
+        {"key":"until","title":"有效止日","type":"date"},
+        {"key":"state","title":"复核状态","type":"enum","values":["verified","pending","rejected","withdrawn"]},
+        {"key":"reviewer","title":"复核人","type":"code","optional":true}
+      ]
+    },
+    {
+      "key": "compliance",
+      "title": "合规",
+      "primary": "ref",
+      "columns": [
+        {"key":"ref","title":"合规记录号","type":"code"},
+        {"key":"scopeKey","title":"范围摘要","type":"scopeKey","optional":true},
+        {"key":"from","title":"有效起日","type":"date"},
+        {"key":"until","title":"有效止日","type":"date"},
+        {"key":"state","title":"复核状态","type":"enum","values":["verified","pending","rejected","withdrawn"]},
+        {"key":"reviewer","title":"复核人","type":"code","optional":true}
+      ]
+    }
+  ]
+}

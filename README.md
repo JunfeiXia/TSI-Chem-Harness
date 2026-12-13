@@ -1,8 +1,10 @@
 # TSI Chem Harness
 
-面向有机合成与精细化工研发的 DeepSeek Harness 只读插件。`0.1.0-alpha.8` 默认提供七种工具，配置 ORD 摘要后共八种。
+面向有机合成与精细化工研发的 DeepSeek Harness 只读插件。`0.1.0-alpha.9` 默认提供八种工具，配置 ORD 摘要后共九种。
 
-- **[工程档案核查与独立评审](docs/verification.md)** 核对多步物料收支、杂质交接、设备能力和范围证据。工作台与 DSH 只访问 16 份虚构档案。源码附有离线双人复核、分歧仲裁和[对话验证](docs/dialogue.md)工具。
+- **[工程档案导入与版本对照](docs/intake.md)** 从 [Excel 模板](templates/template.xlsx)、[虚构样例](templates/example.xlsx)或 [JSON](src/providers/dossier-example.json)导入，核查多来源分领和合批。按版本比较原件、受影响工序、整线范围与未决事项。
+
+- **[工程档案核查与独立评审](docs/verification.md)** 核对多步物料收支、杂质交接、设备能力和范围证据。「档案核查」与对应 DSH 工具共享 16 份虚构档案。源码附有离线双人复核、分歧仲裁和[对话验证](docs/dialogue.md)工具。
 
 - **[多步路线联动评审](docs/engineering.md)** 从实际选中的结构假设逐步检查虚构的来料、交接、设备及合规档案。对比自制与外购、换供应商、改规格、补证和换线，追踪一个缺口如何影响下游工序。
 
@@ -23,6 +25,8 @@
 
 在源码仓库使用 Node.js 24.9 或更新版本运行 `npm run workbench`，打开 [http://127.0.0.1:4196/](http://127.0.0.1:4196/)。也可运行 `npm run workbench -- --export workbench.html`，在浏览器直接打开新生成的离线文件。
 
+先看[换商前后 R1 → R2](http://127.0.0.1:4196/#versions/R1/R2)。T2 直接使用变更批次，T3 接收其产物。再比较 R2 → R3 的四份补证和 R3 → R4 的跨步超领。「对比两个文件」支持本机 Excel 与 JSON 混合预览。正式[留版与差异报告](docs/revisions.md)由本机命令生成。
+
 在「多步规划」选中路线 B，分别点击三个步骤查看论文出处。切换「假设外购酸」后对照步骤变化。需要接入实际公开记录时，按[本机索引说明](docs/planning.md)单独配置。
 
 进入[联动评审的换商案例](http://127.0.0.1:4196/#engineering/BA/B/expand/supplier/original)，查看 B1 的变更怎样影响 B2、B3，切换「供应商补证」后再「模拟换线」。在该页导出完整检查及原件。DSH 工具 `tsi_chem_review_engineering` 提供同一报告的简表。
@@ -33,11 +37,13 @@
 
 ## 离线运行
 
-使用 Node.js 24.9 或更新版本和 npm。此包没有第三方运行时依赖，以下命令在本仓库根目录运行。
+使用 Node.js 24.9 或更新版本和 npm。在仓库根目录执行以下命令。Excel 导入和完整测试还需本机 Python 3 标准库。内置演练和 JSON 导入只需 Node.js。
 
 ```sh
 npm ci --offline --ignore-scripts --no-audit --no-fund
 npm run check
+npm run dossier -- demo ../dossier-demo
+npm run dossier -- check templates/example.xlsx
 npm run lineage -- overdraw
 npm run evaluate
 npm run verify -- demo ../review-demo
@@ -68,6 +74,8 @@ $tgz = (Resolve-Path -LiteralPath $pkg).Path
 dsh plugin --profile tsi-sandbox add --offline --ignore-scripts $tgz
 dsh --profile tsi-sandbox --dump-config
 ```
+
+档案对照使用 `tsi_chem_compare_revisions` 和 `{"from":"R1","to":"R2"}`。只可选择两个不同的内置版本 R1 至 R5。模型无法读取用户文件、检查本地版本库或追加版本。
 
 多步规划使用 `tsi_chem_plan_routes` 和 `{"targetId":"BA","supply":"expand"}`。报告包含带重复项的路线树、去重后的有序步骤、共享结构与逐步证据。未配置 ORD 索引时保留未加载状态。
 

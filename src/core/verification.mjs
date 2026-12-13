@@ -84,10 +84,10 @@ function volume(row) {
   const [lo, hi] = row.bounds.map(n => Number.isSafeInteger(n) && n > 0 && n * (row.unit === 'L' ? 1000 : 1))
   if (lo && hi && lo <= hi) return [lo, hi]
 }
-function fit(row, target) {
+function fit(row, target, scopeFields = Object.keys(scope)) {
   const { capability, demand, id, asset } = row
   if (!capability) return missing('missing_capability')
-  if (!current(capability, { ...target, step: id, asset }, [...Object.keys(scope), 'step', 'asset'])) return stale
+  if (!current(capability, { ...target, step: id, asset }, [...scopeFields, 'step', 'asset'])) return stale
   if (veto(capability)) return block('explicit_rejection')
   if (!verified(row) || !verified(capability)) return unverified
   const need = volume(demand)
@@ -135,6 +135,10 @@ function allocation({ port, trusted, uses }) {
   if (known.includes(null)) return missing('unverified_allocation')
   return sum === available ? pass('allocated') : missing('unaccounted_remainder')
 }
+
+// Internal checks shared by the nested single-source and tabular multi-lot
+// contracts. Both callers validate the input and supply the evidence scope.
+export { allocation, fit, handoff, reconcile, scoped, verified, veto }
 
 const distinct = values => new Set(values).size === values.length
 

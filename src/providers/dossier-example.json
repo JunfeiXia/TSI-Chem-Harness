@@ -1,0 +1,45 @@
+{
+  "contract": "tsi.intake/1",
+  "tables": {
+    "scope": [
+      {"ref":"F1","dossierId":"E1","kind":"synthetic","authorizationRef":null,"site":"S1","line":"L1","process":"P1","start":"2026-11-01","end":"2026-11-03"}
+    ],
+    "sources": [
+      {"ref":"X1","supplier":"V1","lot":"B1","spec":"Q1","amount":"100","unit":"g","analyte":"I1","method":"M1","low":"1","high":"2","state":"verified","reviewer":"U1"},
+      {"ref":"X2","supplier":"V1","lot":"B2","spec":"Q1","amount":"0.05","unit":"kg","analyte":"I1","method":"M1","low":"1","high":"2","state":"verified","reviewer":"U1"},
+      {"ref":"X3","supplier":"V2","lot":"B3","spec":"Q2","amount":"30000","unit":"mg","analyte":"I1","method":"M1","low":"1","high":"2","state":"verified","reviewer":"U1"}
+    ],
+    "supply": [
+      {"ref":"Z1","source":"X1","supplier":"V1","lot":"B1","spec":"Q1","from":"2026-01-01","until":"2026-12-31","state":"verified","reviewer":"U1"},
+      {"ref":"Z2","source":"X2","supplier":"V1","lot":"B2","spec":"Q1","from":"2026-01-01","until":"2026-12-31","state":"verified","reviewer":"U1"},
+      {"ref":"Z3","source":"X3","supplier":"V2","lot":"B3","spec":"Q2","from":"2026-01-01","until":"2026-12-31","state":"verified","reviewer":"U1"}
+    ],
+    "steps": [
+      {"ref":"T1","seq":1,"asset":"A1","lot":"B4","amount":"65","residue":"5","unit":"g","analyte":"I1","method":"M1","low":"1","high":"2","min":2,"max":4,"volumeUnit":"L","state":"verified","reviewer":"U1"},
+      {"ref":"T2","seq":2,"asset":"A2","lot":"B5","amount":"85","residue":"5","unit":"g","analyte":"I1","method":"M1","low":"1","high":"2","min":2,"max":4,"volumeUnit":"L","state":"verified","reviewer":"U1"},
+      {"ref":"T3","seq":3,"asset":"A3","lot":"B6","amount":"165","residue":"5","unit":"g","analyte":"I1","method":"M1","low":"1","high":"2","min":2,"max":4,"volumeUnit":"L","state":"verified","reviewer":"U1"}
+    ],
+    "uses": [
+      {"ref":"N1","step":"T1","lot":"B1","amount":"60","unit":"g","analyte":"I1","method":"M1","low":"0","high":"3"},
+      {"ref":"N2","step":"T1","lot":"B3","amount":"10","unit":"g","analyte":"I1","method":"M1","low":"0","high":"3"},
+      {"ref":"N3","step":"T2","lot":"B1","amount":"40","unit":"g","analyte":"I1","method":"M1","low":"0","high":"3"},
+      {"ref":"N4","step":"T2","lot":"B2","amount":"50","unit":"g","analyte":"I1","method":"M1","low":"0","high":"3"},
+      {"ref":"N5","step":"T3","lot":"B4","amount":"65","unit":"g","analyte":"I1","method":"M1","low":"0","high":"3"},
+      {"ref":"N6","step":"T3","lot":"B5","amount":"85","unit":"g","analyte":"I1","method":"M1","low":"0","high":"3"},
+      {"ref":"N7","step":"T3","lot":"B3","amount":"20","unit":"g","analyte":"I1","method":"M1","low":"0","high":"3"}
+    ],
+    "equipment": [
+      {"ref":"C1","step":"T1","asset":"A1","min":1,"max":6,"volumeUnit":"L","scopeKey":"03f7b5ae62fd67935a8393ff","state":"verified","reviewer":"U1"},
+      {"ref":"C2","step":"T2","asset":"A2","min":1,"max":6,"volumeUnit":"L","scopeKey":"ce423e1ad1fbdf54e3c6becb","state":"verified","reviewer":"U1"},
+      {"ref":"C3","step":"T3","asset":"A3","min":1,"max":6,"volumeUnit":"L","scopeKey":"9be4550e55bddcc54d64dbeb","state":"verified","reviewer":"U1"}
+    ],
+    "inspections": [
+      {"ref":"D1","step":"T1","asset":"A1","site":"S1","line":"L1","from":"2026-01-01","until":"2026-12-31","state":"verified","reviewer":"U1"},
+      {"ref":"D2","step":"T2","asset":"A2","site":"S1","line":"L1","from":"2026-01-01","until":"2026-12-31","state":"verified","reviewer":"U1"},
+      {"ref":"D3","step":"T3","asset":"A3","site":"S1","line":"L1","from":"2026-01-01","until":"2026-12-31","state":"verified","reviewer":"U1"}
+    ],
+    "compliance": [
+      {"ref":"J1","scopeKey":"1c47bb81e4e715622130433a","from":"2026-01-01","until":"2026-12-31","state":"verified","reviewer":"U1"}
+    ]
+  }
+}
