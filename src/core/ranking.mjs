@@ -157,8 +157,88 @@ function score(item) {
     conflicts: relevant.filter(l => l.f.status === 'BLOCK' && !l.previous).map(l => l.f.id) }
 }
 
-function prioritize(items) {
-  const remaining = items.map(score)
+// Follow actual ledger edges, never a shared site or a broad lineage tag.
+// A row can be a peer for many changes. Give credit for the strongest link
+// only, so a frequently referenced lot does not crowd out the actual edits.
+function linkedScores(items) {
+  const scored = items.map(score)
+  const evidence = new Map(scored.map(r => [r.ref, r]))
+  const current = items.filter(i => i.kind !== 'removed')
+  const byLot = new Map(current.filter(i => ['sources', 'steps'].includes(i.table)).map(i => [i.row.lot, i]))
+  const outputs = new Map(current.filter(i => i.table === 'steps').map(i => [i.ref, i.row.lot]))
+  const draws = Map.groupBy(current.filter(i => i.table === 'uses'), i => i.row.lot)
+  const byStep = Map.groupBy(current.filter(i => i.row.step), i => i.row.step)
+  const proofs = Map.groupBy(current.filter(i => i.table === 'supply'), i => i.row.source)
+  const relocation = current.some(i => i.table === 'scope' &&
+    i.changed.some(key => ['site','line','process','start','end'].includes(key)))
+  const adjustments = new Map()
+  function credit(ref, points, reason) {
+    if (!ref || !evidence.has(ref) || (adjustments.get(ref)?.points ?? -Infinity) >= points) return
+    adjustments.set(ref, { points, reason })
+  }
+  for (const { table, ref, row, changed, links, kind } of current) {
+    const changedAny = (...keys) => keys.some(k => changed.includes(k))
+    const mass = changedAny('amount','unit')
+    const quality = changedAny('analyte','method','low','high')
+    const unresolved = links.some(l => l.direct >= 2 && l.f.status !== 'PASS')
+    // A transfer may trigger routine reissuance of many unrelated documents.
+    // Prefer the actual status change and new scope over the number of edits.
+    if (kind === 'changed' && changedAny('state','reviewer','from','until') &&
+        (unresolved || changedAny('state'))) {
+      credit(ref, 29, '证明状态、确认记录或覆盖时段变更')
+    }
+    if (table === 'scope' && relocation) credit(ref, 12, '核对变更后的整线适用范围')
+    if (table === 'compliance' && relocation && (kind === 'added' || unresolved)) {
+      credit(ref, 21, '交叉核对新范围与整线依据')
+    }
+    if (table === 'uses' && (mass || quality || changedAny('step'))) {
+      credit(ref, mass || unresolved ? 36 : 8, '优先核对本次领用变更')
+      credit(byLot.get(row.lot)?.ref, 25, '追溯领用 ' + ref + ' 的来源批')
+      if (!quality || mass) credit(row.step, 17, '复核领用 ' + ref + ' 所属工序收支')
+    }
+    if (['steps','sources'].includes(table) && (mass || quality || changedAny('residue'))) {
+      credit(ref, mass || changedAny('residue') || unresolved ? 27 : 8,
+        table === 'steps' ? '工序产出、余料或交接条件变更' : '来料数量或交接条件变更')
+      if (mass || quality) for (const use of draws.get(row.lot) ?? []) {
+        credit(use.ref, 27, '核对变更原件 ' + ref + ' 对应的下游领用')
+      }
+    }
+    if (table === 'steps' && changedAny('asset','min','max','volumeUnit')) {
+      credit(ref, unresolved ? 16 : 5, '设备或需求范围变更')
+      for (const peer of byStep.get(ref) ?? []) {
+        if (peer.table === 'equipment' || (peer.table === 'inspections' && changedAny('asset'))) {
+          credit(peer.ref, peer.links.some(l => l.direct >= 2 && l.f.status !== 'PASS') ? 18 : 4,
+            '与变更工序 ' + ref + ' 逐项核对设备证据')
+        }
+      }
+    }
+    if (table === 'sources' && changedAny('supplier','lot','spec')) {
+      credit(ref, unresolved ? 20 : 8, '来料身份或规格变更')
+      for (const doc of proofs.get(ref) ?? []) credit(doc.ref, unresolved ? 20 : 7, '交叉核对来料 ' + ref + ' 的资质')
+    }
+    if (kind === 'changed' && changed.includes('scopeKey') &&
+        changed.every(k => ['scopeKey','reviewer'].includes(k)) &&
+        links.length && links.every(l => l.f.status === 'PASS' && l.direct >= 2)) {
+      credit(ref, -50, '范围摘要随上游更新，本项已覆盖')
+    }
+    if (table === 'equipment' && links.some(l => l.direct >= 2 && l.f.status === 'PASS')) {
+      // Select the downstream boundary too when several scopes are reissued.
+      const output = outputs.get(row.step)
+      if (output && !draws.has(output) && kind === 'added') credit(ref, 6, '核对末端工序的能力证明')
+    }
+  }
+  for (const entry of scored) {
+    const addition = adjustments.get(entry.ref)
+    entry.linkScore = addition?.points ?? 0
+    if (addition) {
+      entry.score += addition.points
+      entry.reasons.push(addition.reason)
+    }
+  }
+  return scored
+}
+
+function prioritize(remaining) {
   const seen = new Set()
   const output = []
   // Reward the first direct supporting record of a still-uncovered issue.
@@ -188,15 +268,26 @@ function prioritize(items) {
 let library
 function rank(before, after, change, caseId, brief) {
   if (!before.synthetic || !after.synthetic || before.digest === after.digest) throw new TypeError('Invalid synthetic pair')
-  const ranked = prioritize(collect(after, before, change.changes, brief))
+  const items = collect(after, before, change.changes, brief)
+  const prior = prioritize(items.map(item => score({ ...item, boost: false }))).map(item => item.ref)
+  const ranked = prioritize(linkedScores(items))
   const blocks = after.findings.filter(f => f.status === 'BLOCK').map(f => f.id).sort()
   const unresolved = after.findings.filter(f => f.status !== 'PASS').map(f => f.id).sort()
   library ??= knowledgeCatalog().digest
-  const body = { contract: 'tsi.ranking/1', version: '1.0.0', caseId, synthetic: true, authorized: false,
+  const body = { contract: 'tsi.ranking/1', version: '1.1.1', caseId, synthetic: true, authorized: false,
+    priorVersion: '1.0.0', prior,
     knowledgeDigest: library, beforeDigest: before.digest, afterDigest: after.digest,
     status: after.status, blocks, unresolved, baseline: priorLeads(before, after, change),
     source: brief?.source ?? 'local', failure: brief?.failure ?? '', assistDigest: brief?.digest ?? null, ranked }
   return { ...body, digest: fingerprint(body) }
+}
+
+export function priorRanking(beforeRaw, afterRaw) {
+  const before = reviewDossier(beforeRaw)
+  const after = reviewDossier(afterRaw)
+  if (!before.synthetic || !after.synthetic || before.digest === after.digest) throw new TypeError('Invalid synthetic pair')
+  const diff = diffDossiers(before, after)
+  return prioritize(collect(after, before, diff.changes, null).map(score)).map(item => item.ref)
 }
 
 export function rankPair(beforeRaw, afterRaw) {

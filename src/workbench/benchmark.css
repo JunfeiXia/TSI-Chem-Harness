@@ -1,0 +1,33 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+.bench .trial-heading select { margin-left:auto }
+.bench .trial-layout { grid-template-columns:minmax(0,4fr) minmax(0,5fr) }
+.bench-chart { padding:20px 24px 5px }
+.bench-chart h3 { font-size:14px }
+.bench-line { display:grid; grid-template-columns:47px 1fr 73px; align-items:center; margin:9px 0; gap:7px }
+.bench-line div,.bench-line i { height:10px; border-radius:5px; background:#eaf0f2 }
+.bench-line i { display:block; background:var(--good) }
+.bench-line i.prev { background:#8ca7b1 }
+.bench-line b { text-align:right; font-size:13px }
+.bench-list { max-height:367px; overflow-y:auto; scrollbar-gutter:stable }
+.bench-case { display:grid; grid-template-columns:65px 1fr 1fr 34px; align-items:center;
+  gap:7px; padding:9px 20px; border-bottom:1px solid #edf1f3 }
+.bench-head { background:#f6f9fa; padding-right:34px }
+.bench-case button { padding:0; gap:0 }
+.bench-case span { display:inline-block; font:13px/1.8 Consolas,monospace; margin:1px 2px 1px 0;
+  color:#576975; background:#f0f4f5; padding:0 6px; border-radius:4px }
+.bench-case span.found { color:#006755; background:#d9f5eb; font-weight:700 }
+.bench-case strong { color:var(--good); text-align:center }
+.bench-case strong.down { color:var(--bad) }
+.bench .bench-tip { color:#5c737e; padding:15px 22px 20px; font-size:13px }
+@media(max-width:960px) {
+  .bench .trial-layout { grid-template-columns:minmax(0,1fr) }
+}
+@media(max-width:560px) {
+  .bench .trial-heading select { margin:0 }
+  .bench-chart { padding:15px 14px 0 }
+  .bench-case { grid-template-columns:43px 1fr 1fr 26px; padding-inline:8px; gap:3px }
+  .bench-case button { font-size:12px }
+  .bench-case svg { display:none }
+  .bench-case span { font-size:11px; padding-inline:3px }
+  .bench-case small { font-size:11px }
+}

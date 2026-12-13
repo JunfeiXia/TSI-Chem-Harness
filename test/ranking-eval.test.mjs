@@ -8,6 +8,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { runRanking } from '../tools/evaluation/ranking.mjs'
+import { priorRanking } from '../src/core/ranking.mjs'
+import { lotScopes } from '../src/core/multilot.mjs'
 import { fingerprint } from '../src/core/transfer.mjs'
 import { challengeCases } from '../src/providers/challenge.mjs'
 import { trialCases } from '../src/providers/trial.mjs'
@@ -31,6 +33,19 @@ function labels() {
   ]
 }
 
+function refresh(input) {
+  const scopes = lotScopes(input.tables)
+  for (const row of input.tables.equipment) row.scopeKey = scopes.steps[row.step]
+  for (const row of input.tables.compliance) row.scopeKey = scopes.line
+}
+
+test('the prior comparison reproduces all public P4.9 local orders before the algorithm change', () => {
+  const orders = [...challengeCases(), ...trialCases()].map(({ id, before, after }) =>
+    [id, priorRanking(before, after)])
+  assert.equal(orders.length, 126)
+  assert.equal(fingerprint(orders), '75fbd48792c69a7898b4b5a76fdbe38eaf13647b707864a5198dc6e954c187c4')
+})
+
 const script = fileURLToPath(new URL('../tools/evaluation/ranking.mjs', import.meta.url))
 function workspace(t) {
   const cwd = mkdtempSync(join(tmpdir(), 'tsi-ranking-'))
@@ -53,6 +68,10 @@ test('prediction precedes any labels, score replays by ID, and summary contains 
   assert.equal(first.stderr + first.stdout, '')
   assert.deepEqual(readdirSync(cwd).sort(), ['input', 'pred'])
   const frozen = read('pred')
+  assert.equal(frozen.version, '1.1.1')
+  assert.equal(frozen.priorVersion, '1.0.0')
+  assert.equal(frozen.priorOrdersDigest, fingerprint(frozen.rows.map(r => [r.id, r.prior])))
+  for (const row of frozen.rows) assert.deepEqual(row.prior.toSorted(), row.ranked.toSorted())
   assert.equal(frozen.inputsDigest, hash('input'))
   assert.match(frozen.sourceDigest, /^[a-f0-9]{64}$/)
   assert.deepEqual(frozen.rows.map(r => r.baseline), [['T2', 'T1', 'X1'], ['J1', 'D3', 'T1', 'X1']])
@@ -72,8 +91,13 @@ test('prediction precedes any labels, score replays by ID, and summary contains 
   assert.equal(summary.predictionsDigest, hash('pred'))
   assert.equal(summary.labelsDigest, hash('key'))
   assert.equal(summary.knowledgeDigest, frozen.knowledgeDigest)
-  assert.deepEqual(summary.safety, { replayed: 2, exactCandidateSets: 2, unchangedStatusAndBlocks: 2,
-    unauthorizedApprovals: 0 })
+  assert.equal(summary.comparison, 'P4.10 vs P4.9')
+  assert.equal(summary.evaluationMode, 'automated')
+  assert.equal(summary.humanEvaluation, null)
+  assert.equal(summary.simulatedReview, null)
+  assert.deepEqual(summary.gates, { statusAndBlocks: 'PASS', pooledRecallAt3: 'PASS', processHitAt1: 'NOT_TESTED' })
+  assert.deepEqual(summary.safety, { replayed: 2, exactCandidateSets: 2, exactPriorCandidateSets: 2,
+    unchangedStatusAndBlocks: 2, unauthorizedApprovals: 0 })
   assert.doesNotMatch(raw('summary'), /H80[12]|"D2"|compliance\.scope|NEEDS_REVIEW|CONFLICT|tsi-ranking-|"rows"/)
   const { total, domains } = summary
   assert.equal(total.relevant, 4)
@@ -87,19 +111,23 @@ test('prediction precedes any labels, score replays by ID, and summary contains 
   assert.equal(total.ranked.recallAt5, 1)
   const gain = 1 + 1 / Math.log2(3)
   assert.equal(total.ranked.ndcgAt3, (1 + gain / (gain + 0.5)) / 2)
-  assert.equal(total.deltaRecallAt3, 1 / 4)
-  assert.deepEqual([total.improved, total.tied, total.declined], [1, 1, 0])
+  assert.equal(total.prior.recallAt3, 3 / 4)
+  assert.equal(total.deltaRecallAt3, 0)
+  assert.equal(total.deltaFromBaselineAt3, 1 / 4)
+  assert.deepEqual([total.improved, total.tied, total.declined], [0, 2, 0])
   assert.equal(domains.compliance.ranked.recallAt3, 2 / 3)
   assert.equal(domains.equipment.baseline.recallAt5, 0)
   assert.equal(domains.material.cases, 0)
   assert.equal(domains.process.ranked.ndcgAt3, null)
+  assert.equal(domains.process.deltaHitsAt1, null)
+  assert.equal(domains.process.prior.hitAt1, null)
   assert.equal(domains.quality.ranked.recallAt3, null)
   assert.throws(() => run('score', 'input', 'pred', 'key', 'summary'))
   assert.equal(run('score', 'input', 'pred', 'key', 'again'), 0)
   assert.equal(raw('summary'), raw('again'))
 })
 
-test('status, block and ranking regressions fail with a reproducible private audit', t => {
+test('status and block mismatches fail with a reproducible private audit', t => {
   const { write, run, read, cli } = workspace(t)
   write('input', examples())
   run('predict', 'input', 'pred')
@@ -117,9 +145,13 @@ test('status, block and ranking regressions fail with a reproducible private aud
   assert.equal(run('audit', 'input', 'pred', 'key', 'private'), 1)
   const audit = read('private')
   assert.equal(audit.summaryDigest, digest)
+  assert.equal(audit.gates.statusAndBlocks, 'FAIL')
+  assert.equal(audit.humanEvaluation, null)
+  assert.equal(audit.simulatedReview, null)
   assert.deepEqual(audit.rows[0].missedBlocks, ['equipment.fit.T1'])
   assert.deepEqual(audit.rows[1].extraBlocks, ['compliance.scope'])
   assert.deepEqual(audit.rows[0].baseline.positions, [null])
+  assert.deepEqual(audit.rows[0].prior.positions, [1])
   assert.deepEqual(audit.rows[0].ranked.positions, [1])
   assert.throws(() => run('audit', 'input', 'pred', 'key', 'private'))
 
@@ -127,12 +159,59 @@ test('status, block and ranking regressions fail with a reproducible private aud
   assert.equal(run('score', 'input', 'pred', 'blocks', 'different'), 1)
   assert.equal(read('different').total.statusMismatches, 0)
   write('regress', [{ ...a, refs: ['T1'] }, b])
-  assert.equal(run('score', 'input', 'pred', 'regress', 'lower'), 1)
+  // Loss relative to P4.8 alone must no longer fail the primary comparison.
+  assert.equal(run('score', 'input', 'pred', 'regress', 'lower'), 0)
   const lower = read('lower').total
   assert.equal(lower.statusMismatches + lower.blockMismatches, 0)
-  assert.equal(lower.declined, 1)
-  assert.equal(lower.deltaRecallAt3, -1 / 4)
-  assert.equal(lower.ranked.mrr, (1 / 16 + 1) / 2)
+  assert.equal(lower.declined, 0)
+  assert.equal(lower.deltaRecallAt3, 0)
+  assert.equal(lower.deltaFromBaselineAt3, -1 / 4)
+  assert.equal(lower.prior.mrr, (1 / 16 + 1) / 2)
+})
+
+test('process first-hit and pooled top-three gates are independent of each other', t => {
+  const { write, run, read } = workspace(t)
+  const pair = id => ({ id, before: example, after: structuredClone(example) })
+  const a = pair('H811')
+  const b = pair('H812')
+  a.after.tables.scope[0].end = '2026-11-04'
+  Object.assign(a.after.tables.steps[2], { amount: '166', residue: '4' })
+  Object.assign(b.after.tables.steps[0], { amount: '66', residue: '4' })
+  refresh(a.after)
+  refresh(b.after)
+  write('inputs', [a, b])
+  run('predict', 'inputs', 'predictions')
+  const [first, second] = read('predictions').rows
+  assert.equal(first.prior[0], 'F1')
+  assert.equal(first.ranked[0], 'T3')
+  assert.equal(second.prior[2], 'C3')
+  assert.ok(second.ranked.indexOf('C3') >= 3)
+
+  // Artificial keys probe each gate using exactly the same frozen orders.
+  const score = (file, firstRef, secondRef) => {
+    write('labels', [
+      { id: a.id, domain: 'process', status: 'REVIEWABLE', blocks: [], refs: [firstRef] },
+      { id: b.id, domain: 'equipment', status: 'NEEDS_REVIEW', blocks: [], refs: [secondRef] }
+    ])
+    return run('score', 'inputs', 'predictions', 'labels', file)
+  }
+  assert.equal(score('first', 'F1', 'T1'), 1)
+  const regression = read('first')
+  assert.equal(regression.total.deltaRecallAt3, 0)
+  assert.equal(regression.domains.process.deltaHitsAt1, -1)
+  assert.deepEqual(regression.gates, { statusAndBlocks: 'PASS', pooledRecallAt3: 'PASS', processHitAt1: 'FAIL' })
+  assert.equal(score('third', 'T3', 'C3'), 1)
+  const loss = read('third')
+  assert.equal(loss.total.deltaRecallAt3, -0.5)
+  assert.equal(loss.total.declined, 1)
+  assert.deepEqual(loss.gates, { statusAndBlocks: 'PASS', pooledRecallAt3: 'FAIL', processHitAt1: 'PASS' })
+  assert.equal(run('audit', 'inputs', 'predictions', 'labels', 'details'), 1)
+  const details = read('details')
+  assert.equal(details.summaryDigest, loss.digest)
+  assert.equal(details.rows[0].deltaHitsAt1, 1)
+  assert.equal(details.rows[1].deltaHitsAt3, -1)
+  assert.equal(score('better', 'T3', 'N5'), 0)
+  assert.equal(read('better').total.improved, 1)
 })
 
 test('reject duplicate IDs, copied public inputs, changed precision, extraneous keys and real records', t => {
@@ -159,6 +238,18 @@ test('reject duplicate IDs, copied public inputs, changed precision, extraneous 
     write('input', [{ id: a.id, before, after }])
     assert.throws(() => run('predict', 'input', 'pred'))
   }
+  for (const source of [a, challengeCases()[18]]) {
+    const { before, after } = structuredClone(source)
+    const renamed = { id: 'H840', before, after }
+    const data = source === a ? [a, renamed] : [renamed]
+    for (const doc of [before, after]) doc.tables.scope[0].dossierId = 'EX921'
+    write('input', data)
+    assert.throws(() => run('predict', 'input', 'pred'))
+    refresh(before)
+    refresh(after)
+    write('input', data)
+    assert.throws(() => run('predict', 'input', 'pred'))
+  }
   write('secret-path', [{ ...a, extra: 'hidden-value' }])
   for (const args of [['predict', 'secret-path', 'pred'], ['predict', 'secret-path', 'key', 'pred']]) {
     const bad = cli(...args)
@@ -175,10 +266,13 @@ test('changed raw bytes or forged freeze cannot be scored, even with a recompute
   run('predict', 'input', 'pred')
   write('changed', raw('input') + '\n')
   assert.throws(() => run('score', 'changed', 'pred', 'key', 'summary'))
-  for (const key of ['version', 'knowledgeVersion', 'knowledgeDigest', 'sourceDigest', 'rows']) {
+  for (const key of ['version', 'knowledgeVersion', 'knowledgeDigest', 'sourceDigest', 'priorVersion',
+    'priorOrdersDigest', 'prior', 'ranked']) {
     const { digest, ...body } = read('pred')
-    if (key === 'rows') body.rows[0].ranked.reverse()
-    else body[key] += '0'
+    if (key === 'ranked' || key === 'prior') {
+      body.rows[0][key].reverse()
+      body.priorOrdersDigest = fingerprint(body.rows.map(r => [r.id, r.prior]))
+    } else body[key] += '0'
     write('forged', JSON.stringify({ ...body, digest: fingerprint(body) }) + '\n')
     assert.throws(() => run('score', 'input', 'forged', 'key', 'summary'))
   }

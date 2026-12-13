@@ -1,10 +1,12 @@
 # TSI Chem Harness
 
-面向有机合成与精细化工研发的 DeepSeek Harness 只读插件。`0.1.0-alpha.13` 默认提供十二种工具，配置 ORD 摘要后共十三种。
+面向有机合成与精细化工研发的 DeepSeek Harness 只读插件。`0.1.0-alpha.14` 默认提供十二种工具，配置 ORD 摘要后共十三种。
+
+- **[自动评测与关联排序](docs/automatic.md)** 通过 `npm run benchmark` 比较同一批公开原件的两版排序。查看首条、前三条和前五条的覆盖情况，按工厂、路线和设备体系分析差异。人工和模拟评审指标留空。
 
 - **[证据排序与独立验证](docs/ranking.md)** 用 `npm run rank -- K055` 查看建议先读的原件、变更依据和全部阻断项。[五领域知识库](docs/knowledge.md)提供 26 张审查卡。可用[离线评测工具](docs/ranking-eval.md)单独封存预测、复算并量化关键原件覆盖。
 
-- **[独立试评与辅助效果对照](docs/trial.md)** 在三种路线、三座工厂和两套设备体系的 [54 个虚构案例](docs/trial-cases.md)上比较无提示与辅助评审。每案 4 人独立作答。收齐后按案例配对统计漏项、关键原件、分歧与耗时。脚本校验和独立收卷分开运行。
+- **[历史独立试评工具](docs/trial.md)** 保留旧版命令与档案供单独使用。自动评测直接读取[公开虚构案例](docs/trial-cases.md)，无须表单、人员或回收结果。
 
 - **[批量验证与量化评估](docs/batch.md)** 用 [72 个虚构案例](docs/challenge.md)检查换商、设备、产线和复合变更。核对冲突漏报、齐备误报、旧意见沿用和岗位重审，按责任人查看[评审协作台](docs/desk.md)。[DeepSeek 评审辅助](docs/assistant.md)仅能为公开案例选择优先核对的事项和依据，默认使用本机规则。
 
@@ -33,7 +35,7 @@
 
 在源码仓库使用 Node.js 24.9 或更新版本运行 `npm run workbench`，打开 [http://127.0.0.1:4196/](http://127.0.0.1:4196/)。也可运行 `npm run workbench -- --export workbench.html`，在浏览器直接打开新生成的离线文件。
 
-打开[独立试评](http://127.0.0.1:4196/#trial)切换路线、工厂与设备体系，查看预设零差的计分演练。运行 `npm run trial -- init ../round --pilot` 建立一批 24 份[离线试评表](docs/trial-form.md)，默认使用本机提示。真实模型回执需按[试评指南](docs/trial.md)另行准备。`tsi_chem_assist_change` 支持新编号 T001–T054 及全部 K 系列。
+打开[自动评测](http://127.0.0.1:4196/#trial)，从任一案例进入证据排序和知识检索。`npm run benchmark -- --replay FILE` 可对公开 T 系列的既有模型回执做配对分析。默认不联网，不收卷。
 
 从[批量验证 K055](http://127.0.0.1:4196/#batch/K055)查看复合变更。点击「指标与首轮差异」核对 K013 的标签修订，点击具体缺口追查原件。`npm run batch -- ../checks-47` 在新目录生成两次计分、案例清单和协作台。`npm run assist -- K055` 与 DSH 工具 `tsi_chem_assist_change` 的 `{"caseId":"K055"}` 返回相同本机建议。需要模型时按[显式启用步骤](docs/batch.md)逐例确认。
 

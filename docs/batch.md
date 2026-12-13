@@ -41,4 +41,4 @@ npm run workbench
 
 首轮 71/72 一致，开发组 48/48，留出组 23/24。K013 把检测方法不同列为普通未决。按既有[交接判据](verification-model.md)，此项为接口冲突，不能据此推断样品超标。修订后 `impurity.N4` 仍在未决清单，同时计入阻断。两份计分使用相同 `predictionDigest`，仅参考清单变化。留出组在同一 E1 基线上生成，标签公开且经过一次复核修订，无法代替独立盲测。
 
-另用固定脚本验证分歧统计。60 对模拟答卷交齐，24 对分歧，其中 12 对仅引用不同，12 对判断不同。未收齐的 12 对不入分母。每个案例的 `dual` 与工程判定、协作台的真实收卷事件及模型调用均独立。40% 是构造的演练比例，不能解释为专家分歧率。
+自 P4.10 起，`tsi.scorecard/2` 只运行程序核验。`dual`、`scriptedDisputes`、`missingPairs`、`citationOnly`、`humanEvaluation`、`simulatedReview` 全部返回 `null`。未执行的评估没有分母，不纳入一致率和通过判定。

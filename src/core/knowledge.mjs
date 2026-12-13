@@ -1,13 +1,37 @@
 // SPDX-License-Identifier: Apache-2.0
 import { types } from 'node:util'
-import { reviewLibrary } from '../providers/knowledge.mjs'
-import { fingerprint } from './transfer.mjs'
+import { catalogAt, snapshot } from './knowledge-policy.mjs'
 
-const library = reviewLibrary()
-const digest = fingerprint(library)
+const scope = { contract: 'tsi.intake/1', kind: 'synthetic' }
+const library = catalogAt(snapshot, scope)
 
-export function knowledgeCatalog() {
-  return structuredClone({ ...library, digest })
+function settings(input, keys) {
+  const invalid = () => { throw new TypeError('Invalid knowledge options') }
+  if (!input || typeof input !== 'object' || types.isProxy(input) ||
+      ![Object.prototype, null].includes(Object.getPrototypeOf(input))) invalid()
+  const options = {}
+  for (const key of Reflect.ownKeys(input)) {
+    const prop = Object.getOwnPropertyDescriptor(input, key)
+    if (!keys.includes(key) || !prop.enumerable || !Object.hasOwn(prop, 'value') || prop.value === undefined) invalid()
+    options[key] = prop.value
+  }
+  return options
+}
+
+function select(options, search = false) {
+  const keys = ['asOf', 'scope']
+  if (search) keys.push('query', 'domain', 'limit')
+  const { asOf = snapshot, scope: target = scope, ...query } = settings(options, keys)
+  const { contract, kind } = settings(target, ['contract', 'kind'])
+  if (contract !== scope.contract || !['synthetic', 'deidentified'].includes(kind)) {
+    throw new TypeError('Invalid knowledge scope')
+  }
+  const catalog = asOf === snapshot && kind === scope.kind ? library : catalogAt(asOf, { contract, kind })
+  return { catalog, query }
+}
+
+export function knowledgeCatalog(options) {
+  return structuredClone(options === undefined ? library : select(options).catalog)
 }
 
 // The offline workbench embeds this same function. Keep it self-contained.
@@ -33,6 +57,8 @@ export function searchCards(cards, options = {}) {
     .map(term => ({ term, check: /^([a-z.]+)\.[a-z]{1,4}\d{1,8}$/.exec(term)?.[1] }))
   const matches = []
   for (const card of cards) {
+    if (card.state !== 'active' || card.sourceVerified !== true || card.trust !== 'synthetic_rule' ||
+        card.synthetic !== true || card.authorized !== false || card.scope?.kind !== 'synthetic') continue
     if (domain && card.domain !== domain) continue
     const id = card.id.toLowerCase()
     const keys = [card.domain, domains[card.domain], ...card.keywords, ...card.checks,
@@ -41,7 +67,8 @@ export function searchCards(cards, options = {}) {
     let score = 0
     for (const { term, check } of terms) {
       if (term === id) score += 100
-      else if (keys.includes(term) || (check !== 'compliance.scope' && card.checks.includes(check))) score += 10
+      else if (keys.includes(term) || card.fields.some(k => k.toLowerCase() === term) ||
+        (check !== 'compliance.scope' && card.checks.includes(check))) score += 10
       else if (card.title.toLowerCase().includes(term)) score += 5
       else if (id.includes(term) || keys.some(k => k.includes(term))) score += 3
       else if (body.includes(term)) score++
@@ -52,15 +79,18 @@ export function searchCards(cards, options = {}) {
   return matches.sort((a, b) => b.score - a.score).slice(0, limit).map(m => m.card)
 }
 
-export function searchKnowledge(options) {
-  if (types.isProxy(options)) throw new TypeError('Invalid knowledge search options')
-  return structuredClone(searchCards(library.cards, options))
+export function searchKnowledge(options = {}) {
+  const { catalog, query } = select(options, true)
+  return structuredClone(searchCards(catalog.cards, query))
 }
 
 // A reason may recur across checks. Only a complete, known pair is a citation.
 // Do not fuzzy-match evidence text or use the case ID to choose an answer.
-export function knowledgeFor(finding) {
+export function knowledgeFor(finding, options) {
+  const catalog = options === undefined ? library : select(options).catalog
   if (!finding || typeof finding !== 'object' || types.isProxy(finding) || Array.isArray(finding)) return []
+  if (Object.hasOwn(finding, 'synthetic') && Object.getOwnPropertyDescriptor(finding, 'synthetic').value !== true) return []
+  if (Object.hasOwn(finding, 'authorized') && Object.getOwnPropertyDescriptor(finding, 'authorized').value !== false) return []
   const id = Object.getOwnPropertyDescriptor(finding, 'id')?.value
   const reason = Object.getOwnPropertyDescriptor(finding, 'reason')?.value
   if (typeof id !== 'string' || id.length > 40 || typeof reason !== 'string') return []
@@ -68,5 +98,5 @@ export function knowledgeFor(finding) {
   if (!check || (check === 'compliance.scope' && check !== id)) return []
   const domain = Object.getOwnPropertyDescriptor(finding, 'domain')
   if (domain && domain.value !== check.split('.')[0]) return []
-  return structuredClone(library.cards.filter(c => c.checks.includes(check) && c.reasons.includes(reason)))
+  return structuredClone(catalog.cards.filter(c => c.checks.includes(check) && c.reasons.includes(reason)))
 }

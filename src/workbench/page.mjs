@@ -11,8 +11,7 @@ import { changeDemo, changeScenarios } from '../change.mjs'
 import { batchData } from './batch-data.mjs'
 import { knowledgeData } from './knowledge-data.mjs'
 import { searchCards } from '../core/knowledge.mjs'
-import { trialApp } from './trial-report.mjs'
-import { controlTrial } from '../core/trial-score.mjs'
+import { autoBenchmark } from '../core/auto-benchmark.mjs'
 import { reviewDossier } from '../intake.mjs'
 import { diffDossiers } from '../core/revisions.mjs'
 import { reasons } from './revision-report.mjs'
@@ -115,7 +114,7 @@ export function buildPage(token = '', index = loadPrecedents(), enableAssist = f
   const verification = Object.fromEntries(verificationIds.map(id => [id, verificationDemo(id)]))
   revisions ??= versionSamples()
   batch ??= batchData()
-  trial ??= controlTrial()
+  trial ??= autoBenchmark()
   knowledge ??= knowledgeData()
   const data = JSON.stringify({ version: pkg.version, catalog, reports, plans, diagrams, engineering, trial, knowledge,
     verification, revisions, batch, liveAssist: Boolean(token && enableAssist) }).replaceAll('<', '\\u003c')
@@ -129,6 +128,7 @@ ${text('versions.css')}
 ${text('change.css')}
 ${text('batch.css')}
 ${text('trial.css')}
+${text('benchmark.css')}
 ${text('knowledge.css')}</style></head>
 <body>
 <header id="header"></header>
@@ -144,7 +144,7 @@ ${text('verification-ui.js')}
 ${text('versions-ui.js')}
 ${text('change-ui.js')}
 ${text('batch-ui.js')}
-${trialApp.toString()}
+${text('benchmark-ui.js')}
 const searchKnowledgeCards = ${searchCards.toString()}
 ${text('knowledge-ui.js')}
 openBookmark()

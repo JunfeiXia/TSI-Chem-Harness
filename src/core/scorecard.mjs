@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
 import { fingerprint } from './transfer.mjs'
-import { reviewOutcome } from './change-control.mjs'
 import { challengeCases } from '../providers/challenge.mjs'
 import { caseReview, challengeIds } from '../batch.mjs'
 
@@ -22,21 +21,6 @@ export function batchPredictions() {
     return { id, digest: after.digest, status: after.status, blocks, unresolved: change.unresolved.toSorted(),
       recheck, retained }
   })
-}
-
-// A scheduling exercise, isolated from the predictions and the oracle.
-// Deliberately leave B missing, change a verdict or change only a citation.
-// These counts are workflow checks, never inter-rater reliability estimates.
-function simulatePair(item) {
-  const n = Number(item.id.slice(1)) % 6
-  const base = item.after.tables.scope[0].ref
-  const extra = item.after.tables.steps[0].ref
-  const A = { status: 'NEEDS_REVIEW', refs: [base] }
-  const B = n === 0 ? undefined : { status: n === 1 ? 'REVIEWABLE' : A.status,
-    refs: n === 3 ? [base, extra].sort() : [base] }
-  const { independent } = reviewOutcome({ A, B })
-  return { mode: 'scripted', independent,
-    cause: independent === 'DISPUTED' ? (A.status !== B.status ? 'verdict' : 'citation') : null }
 }
 
 function compare(item, guess) {
@@ -70,7 +54,7 @@ function compare(item, guess) {
     extraReview: difference(guess.recheck, expected.recheck)
   }
   const exact = expected.status === guess.status && Object.values(errors).every(list => !list.length)
-  return { id, title, split, group, expected, actual: structuredClone(guess), errors, exact, dual: simulatePair(item) }
+  return { id, title, split, group, expected, actual: structuredClone(guess), errors, exact, dual: null }
 }
 
 function metrics(rows) {
@@ -93,10 +77,7 @@ function metrics(rows) {
     falseAlarm: measure(clean - matrix.REVIEWABLE.REVIEWABLE, clean),
     wrongCarry: measure(sum(r => r.errors.wrongCarry.length), need),
     extraReview: measure(sum(r => r.errors.extraReview.length), tasks - need),
-    scriptedDisputes: measure(count(r => r.dual.independent === 'DISPUTED'),
-      count(r => r.dual.independent !== 'PENDING')),
-    missingPairs: count(r => r.dual.independent === 'PENDING'),
-    citationOnly: count(r => r.dual.cause === 'citation')
+    scriptedDisputes: null, missingPairs: null, citationOnly: null
   }
 }
 
@@ -112,7 +93,8 @@ function score(predictions, suite) {
   const slices = (field, names) => Object.fromEntries(names.map(name =>
     [name, metrics(rows.filter(row => row[field] === name))]))
   const total = metrics(rows)
-  const body = { contract: 'tsi.scorecard/1', synthetic: true, authorized: false,
+  const body = { contract: 'tsi.scorecard/2', synthetic: true, authorized: false,
+    humanEvaluation: null, simulatedReview: null,
     suiteDigest: fingerprint(suite), predictionDigest: fingerprint(rows.map(r => r.actual)),
     status: rows.every(row => row.exact) ? 'PASS' : 'FAIL',
     total, groups: slices('group', groups), splits: slices('split', ['dev', 'holdout']), rows }

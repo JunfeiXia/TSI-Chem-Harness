@@ -347,8 +347,8 @@ test('evidence ranking exposes five public leads and the full local report diges
     assert.deepEqual(result, {
       synthetic: true, authorized: false, caseId, status: report.status, blocks: report.blocks,
       unresolved: report.unresolved, digest, knowledgeDigest: catalog.digest,
-      top: report.ranked.slice(0, 5).map(({ ref, table, kind, score, reasons, direct, cards }) =>
-        ({ ref, table, kind, score, reasons, direct, cards }))
+        top: report.ranked.slice(0, 5).map(({ ref, table, kind, score, linkScore, reasons, direct, cards }) =>
+          ({ ref, table, kind, score, linkScore, reasons, direct, cards }))
     })
     assert.deepEqual(Object.keys(result).sort(), schema.required.toSorted())
     assert.equal(result.top.length, 5)
@@ -381,8 +381,11 @@ test('knowledge lookup returns bounded local card summaries with a reproducible 
     const hits = searchKnowledge({ query, domain: domain === 'all' ? '' : domain, limit: 5 })
     assert.deepEqual(result, {
       synthetic: true, authorized: false, version: catalog.version, knowledgeDigest: digest,
-      matches: hits.map(({ id, domain, title, summary, steps, limits, source, tables }) =>
-        ({ id, domain, title, summary, steps, limits, source, tables }))
+      asOf: catalog.asOf, trust: catalog.trust,
+      matches: hits.map(({ id, domain, title, summary, steps, limits, source, tables,
+        version, validFrom, validUntil, sourceDigest, fields }) =>
+        ({ id, domain, title, summary, steps, limits, source, tables,
+          version, validFrom, validUntil, sourceDigest, fields }))
     })
     assert.deepEqual(Object.keys(result).sort(), schema.required.toSorted())
     assert.ok(result.matches.length <= 5)

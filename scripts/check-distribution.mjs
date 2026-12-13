@@ -35,6 +35,8 @@ const dist = [
   'docs/assistant.md', 'docs/challenge.md', 'docs/desk.md', 'docs/batch.md',
   'docs/trial.md', 'docs/trial-cases.md', 'docs/trial-form.md',
   'docs/knowledge.md', 'docs/ranking.md', 'docs/ranking-eval.md',
+  'src/core/knowledge-policy.mjs', 'src/core/auto-benchmark.mjs', 'src/benchmark-cli.mjs',
+  'src/workbench/benchmark-ui.js', 'src/workbench/benchmark.css', 'docs/automatic.md',
   'src/core/knowledge.mjs', 'src/providers/knowledge.mjs', 'src/core/ranking.mjs',
   'src/dsh/evidence.mjs', 'src/rank-cli.mjs', 'src/knowledge-cli.mjs',
   'src/workbench/knowledge-data.mjs', 'src/workbench/knowledge-ui.js', 'src/workbench/knowledge.css',
@@ -54,6 +56,7 @@ const dist = [
   'src/dsh/index.mjs', 'src/index.mjs', 'src/providers/synthetic.mjs'
 ]
 const repo = [...dist, '.gitattributes', '.gitignore', '.github/workflows/ci.yml',
+  'test/auto-benchmark.test.mjs',
   'tools/evaluation/ranking.mjs', 'test/ranking.test.mjs', 'test/ranking-eval.test.mjs', 'test/knowledge.test.mjs',
   'package-lock.json', 'scripts/check-distribution.mjs', 'test/core.test.mjs', 'test/dsh.test.mjs',
   'test/scaleup.test.mjs', 'test/equipment.test.mjs', 'test/compliance.test.mjs',

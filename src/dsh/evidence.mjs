@@ -32,7 +32,8 @@ export function registerEvidence(ctx) {
     parameters: shape({ caseId }),
     output: { render, schema: shape({ ...flags, caseId, status: string, blocks: list, unresolved: list,
       digest: string, knowledgeDigest: string, top: { type: 'array', items: shape({
-        ref: string, table: string, kind: string, score: { type: 'integer' }, reasons: list, direct: list, cards: list
+        ref: string, table: string, kind: string, score: { type: 'integer' }, linkScore: { type: 'integer' },
+        reasons: list, direct: list, cards: list
       }) } }) },
     async execute(input, exec) {
       exec.signal.throwIfAborted()
@@ -46,18 +47,21 @@ export function registerEvidence(ctx) {
     name: 'tsi_chem_search_knowledge',
     description: 'Look up project review guidance by card ID or short keyword, restricted to five local domains. Use all to search across domains. All content is fictional exercise guidance, not regulatory advice.',
     parameters: shape({ domain: { type: 'string', enum: ['all', ...domains] }, query: string }),
-    output: { render, schema: shape({ ...flags, version: string, knowledgeDigest: string,
+    output: { render, schema: shape({ ...flags, version: string, knowledgeDigest: string, asOf: string, trust: string,
       matches: { type: 'array', items: shape({ id: string, domain: string, title: string, summary: string,
+        version: string, validFrom: string, validUntil: string, sourceDigest: string, fields: list,
         steps: list, limits: string, source: string, tables: list }) } }) },
     async execute(input, exec) {
       exec.signal.throwIfAborted()
       const [domain, query] = parameters(input, ['domain', 'query'])
       if (domain !== 'all' && !domains.includes(domain)) throw new TypeError('Unknown knowledge domain')
       const matches = searchKnowledge({ query, domain: domain === 'all' ? '' : domain, limit: 5 })
-      const { version, digest } = knowledgeCatalog()
-      return { synthetic: true, authorized: false, version, knowledgeDigest: digest,
-        matches: matches.map(({ id, domain, title, summary, steps, limits, source, tables }) =>
-          ({ id, domain, title, summary, steps, limits, source, tables })) }
+      const { version, digest, asOf, trust } = knowledgeCatalog()
+      return { synthetic: true, authorized: false, version, knowledgeDigest: digest, asOf, trust,
+        matches: matches.map(({ id, domain, title, summary, steps, limits, source, tables,
+          version, validFrom, validUntil, sourceDigest, fields }) =>
+          ({ id, domain, title, summary, steps, limits, source, tables,
+            version, validFrom, validUntil, sourceDigest, fields })) }
     }
   })
 }

@@ -1,14 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import fs, { readFileSync } from 'node:fs'
+import { syncBuiltinESMExports } from 'node:module'
 import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import { knowledgeCatalog, knowledgeFor, searchCards, searchKnowledge } from '../src/core/knowledge.mjs'
+import { revisionState } from '../src/core/knowledge-policy.mjs'
 import { fingerprint } from '../src/core/transfer.mjs'
 import { reviewDossier } from '../src/intake.mjs'
 import { challengeCases } from '../src/providers/challenge.mjs'
 import example from '../src/providers/dossier-example.json' with { type: 'json' }
 import schema from '../src/providers/intake.json' with { type: 'json' }
+import { reviewLibrary } from '../src/providers/knowledge.mjs'
 import { trialCases } from '../src/providers/trial.mjs'
 
 const ids = cards => cards.map(c => c.id)
@@ -71,6 +75,144 @@ test('catalog, search and finding lookups never expose library state', () => {
   assert.deepEqual(knowledgeCatalog(), original)
   assert.deepEqual(searchKnowledge({ limit: 50 }), original.cards)
   assert.deepEqual(knowledgeFor(record), [original.cards[0]])
+})
+
+test('the fixed snapshot verifies the complete source set, field paths and both publication digests', () => {
+  const catalog = knowledgeCatalog()
+  assert.equal(catalog.asOf, '2026-12-13')
+  assert.deepEqual(catalog, knowledgeCatalog({ asOf: '2026-12-13' }))
+  assert.equal(catalog.version, '1.1.0')
+  assert.equal(catalog.trust, 'synthetic_rule')
+  assert.deepEqual(catalog.scope, { contract: schema.contract, kind: 'synthetic' })
+  assert.deepEqual(catalog.sources.map(s => s.path), ['src/providers/intake.json', 'src/intake.mjs',
+    'src/core/multilot.mjs', 'src/core/verification.mjs', 'src/core/handoff.mjs'])
+  for (const { path, digest, verified } of catalog.sources) {
+    const text = readFileSync(new URL('../' + path, import.meta.url), 'utf8').replaceAll('\r\n', '\n')
+    assert.equal(digest, createHash('sha256').update(text).digest('hex'))
+    assert.equal(verified, true)
+  }
+  const editions = Map.groupBy(reviewLibrary().revisions, r => r.version)
+  assert.equal(editions.size, 2)
+  for (const [version, revisions] of editions) assert.equal(catalog.editions[version], fingerprint(revisions))
+  const fields = new Set(schema.sheets.flatMap(s => s.columns.map(c => s.key + '.' + c.key)))
+  const previous = knowledgeCatalog({ asOf: '2026-12-12' })
+  for (const card of catalog.cards) {
+    const { state, sourceVerified, sourceDigest, revisionDigest, ...revision } = card
+    assert.equal(state, 'active')
+    assert.equal(sourceVerified, true)
+    assert.equal(sourceDigest, catalog.sources.find(s => s.path === card.source.split('#')[0]).digest)
+    assert.equal(revisionDigest, fingerprint(revision))
+    assert.equal(card.trust, catalog.trust)
+    assert.deepEqual(card.scope, catalog.scope)
+    assert.ok(card.fields.length > 0 && new Set(card.fields).size === card.fields.length)
+    for (const field of card.fields) assert.ok(fields.has(field) && card.tables.includes(field.split('.')[0]))
+    const old = previous.cards.find(c => c.id === card.id)
+    assert.equal(card.supersedes, old.version)
+    assert.notEqual(card.revisionDigest, old.revisionDigest)
+    assert.deepEqual(card.steps.slice(0, -1), old.steps)
+  }
+  assert.equal(new Set(catalog.cards.map(c => c.steps.at(-1))).size, catalog.cards.length)
+  assert.deepEqual(ids(searchKnowledge({ query: 'uses.method' })), ['QA-02', 'QA-04'])
+  assert.deepEqual(ids(searchKnowledge({ query: 'inspections.until' })), ['EQ-05'])
+})
+
+test('inclusive expiry and supersession govern listing, search and finding citations together', () => {
+  const check = finding('equipment.inspection.T1', 'incomplete_window')
+  const digests = new Set()
+  for (const [asOf, version] of [['2026-11-30', null], ['2026-12-01', '1.0.0'], ['2026-12-12', '1.0.0'],
+    ['2026-12-13', '1.1.0'], ['2027-12-12', '1.1.0'], ['2027-12-13', null]]) {
+    const { digest, ...catalog } = knowledgeCatalog({ asOf })
+    assert.equal(digest, fingerprint(catalog))
+    assert.ok(!digests.has(digest))
+    digests.add(digest)
+    assert.equal(catalog.asOf, asOf)
+    assert.equal(catalog.cards.length, version ? 26 : 0)
+    assert.equal(catalog.cards.length + catalog.excluded.length, 52)
+    assert.equal(new Set(ids(catalog.cards)).size, catalog.cards.length)
+    assert.ok(catalog.cards.every(c => c.version === version))
+    const expected = catalog.cards.filter(c => c.id === 'EQ-05')
+    assert.deepEqual(knowledgeFor(check, { asOf }), expected)
+    assert.deepEqual(searchKnowledge({ asOf, query: 'EQ-05' }), expected)
+    for (const row of catalog.excluded) {
+      if (asOf < row.validFrom) assert.equal(row.state, 'not_yet_effective')
+      else if (row.version === '1.0.0') {
+        assert.equal(row.state, 'superseded')
+        assert.equal(row.supersededBy, '1.1.0')
+      } else assert.equal(row.state, 'expired')
+    }
+  }
+})
+
+test('withdrawal starts on the specified day without reviving a superseded card', () => {
+  const [old, current] = reviewLibrary().revisions
+  current.withdrawnOn = '2026-12-17'
+  assert.equal(revisionState(current, null, '2026-12-16'), 'active')
+  assert.equal(revisionState(current, null, '2026-12-17'), 'withdrawn')
+  assert.equal(revisionState(old, current, '2026-12-17'), 'superseded')
+  for (const successor of [{ ...current, id: 'OTHER' }, { ...current, supersedes: null },
+    { ...current, validFrom: old.validFrom }]) {
+    assert.throws(() => revisionState(old, successor, '2026-12-13'), TypeError)
+  }
+  for (const invalid of [{ validFrom: '2026-02-29' }, { validUntil: '2026-01-01' }, { withdrawnOn: '2026-13-01' }]) {
+    assert.throws(() => revisionState({ ...current, ...invalid }, null, '2026-12-13'), TypeError)
+  }
+})
+
+test('an unreadable or changed bundled source disables even otherwise active references', async t => {
+  const read = fs.readFileSync
+  const path = new URL('../src/core/verification.mjs', import.meta.url).href
+  const scope = knowledgeCatalog().scope
+  for (const mode of ['changed', 'missing', 'crlf']) {
+    // Isolate module initialization without altering any source file on disk.
+    const spy = t.mock.method(fs, 'readFileSync', (url, ...args) => {
+      if (url?.href !== path) return read(url, ...args)
+      if (mode === 'missing') throw Error('private diagnostics')
+      const text = read(url, ...args)
+      return mode === 'changed' ? text + ' ' : text.replace(/\r?\n/g, '\r\n')
+    })
+    syncBuiltinESMExports()
+    try {
+      const { catalogAt } = await import('../src/core/knowledge-policy.mjs?source=' + mode)
+      const catalog = catalogAt('2026-12-13', scope)
+      if (mode === 'crlf') assert.deepEqual(catalog, knowledgeCatalog())
+      else {
+        assert.deepEqual(catalog.cards, [])
+        assert.equal(catalog.sources.filter(s => !s.verified).length, 1)
+        assert.equal(catalog.excluded.filter(r => r.state === 'invalid_source').length, 26)
+        assert.equal(catalog.excluded.filter(r => r.state === 'superseded').length, 26)
+        assert.doesNotMatch(JSON.stringify(catalog), /private diagnostics/)
+      }
+    } finally {
+      spy.mock.restore()
+      syncBuiltinESMExports()
+    }
+  }
+})
+
+test('synthetic rules cannot serve deidentified records or accept policy overrides', () => {
+  const scope = { contract: 'tsi.intake/1', kind: 'deidentified' }
+  const check = finding('balance.step.T1', 'balanced')
+  const catalog = knowledgeCatalog({ scope })
+  assert.deepEqual(catalog.cards, [])
+  assert.equal(catalog.excluded.filter(r => r.state === 'out_of_scope').length, 26)
+  assert.deepEqual(searchKnowledge({ query: 'PROC-01', scope }), [])
+  assert.deepEqual(knowledgeFor(check, { scope }), [])
+  assert.deepEqual(knowledgeFor({ ...check, synthetic: false }), [])
+  assert.deepEqual(knowledgeFor({ ...check, authorized: true }), [])
+  const trap = () => assert.fail('executed caller code')
+  for (const options of [null, { asOf: '2026-02-29' }, { asOf: '2026-12-13T00:00:00Z' }, { asOf: new Date(0) },
+    { scope: { ...scope, kind: 'actual' } }, { scope: { ...scope, contract: 'unknown' } },
+    { scope: { ...scope, path: 'secret' } }, { scope: new Proxy(scope, { ownKeys: trap }) },
+    { sourceVerified: true }, { trust: 'regulatory' }, { includeExpired: true }, { cards: [] },
+    Object.defineProperty({}, 'asOf', { get: trap, enumerable: true })]) {
+    assert.throws(() => knowledgeCatalog(options), TypeError)
+    assert.throws(() => searchKnowledge(options), TypeError)
+    assert.throws(() => knowledgeFor(check, options), TypeError)
+  }
+  const [card] = knowledgeCatalog().cards
+  for (const change of [{ state: 'expired' }, { sourceVerified: false }, { scope }, { trust: 'external' }]) {
+    assert.deepEqual(searchCards([{ ...card, ...change }]), [])
+  }
 })
 
 test('literal bilingual search supports multiple terms, card IDs, check IDs and exact reasons', () => {

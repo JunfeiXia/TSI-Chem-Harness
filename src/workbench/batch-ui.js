@@ -23,7 +23,7 @@ function batchFilter(key, value) {
 function batchNumbers() {
   const m = selectedMetrics()
   const cards = [['逐项一致',m.exact], ['冲突漏报',m.missedConflicts], ['齐备误报',m.falseAlarm],
-    ['错误沿用',m.wrongCarry], ['模拟分歧',m.scriptedDisputes]]
+    ['错误沿用',m.wrongCarry], ['阻断漏项',m.missedBlocks]]
   return `<div class="batch-counts panel">${cards.map(([label, {count,total,rate}]) =>
     `<button data-act="batch/metrics"><small>${label} ${icon('info',13)}</small>
     <span><strong>${count}</strong> / ${total}</span><small>${rate === null ? '—' : (100*rate).toFixed(1)+'%'}</small></button>`).join('')}</div>`
@@ -45,9 +45,7 @@ function batchMetrics() {
     kv('错误拦下 / 可提审案例',measure(m.falseAlarm)) +
     kv('错误沿用 / 应重审任务',measure(m.wrongCarry)) +
     kv('多余重审 / 可沿用任务',measure(m.extraReview)) +
-    kv('脚本分歧 / 双卷齐备',measure(m.scriptedDisputes)) +
-    kv('仅引用不同',m.citationOnly) + kv('未收齐模拟答卷',m.missingPairs) +
-    hint('分歧来自固定脚本，用于核对分母和分流。没有真人标注。留出案例同属 E1，不能据此估计现场准确率。') +
+    hint('仅核对程序结果，人工与模拟评审均留空。留出案例同属 E1，不能据此估计现场准确率。') +
     '<h3>首轮复核</h3>' + hint('首轮 71/72 一致。K013 的检测方法不一致按已有交接规则应判为接口冲突。修订了参考标签，程序判断未变。') +
     kv('首轮案例摘要',batch.initial.suiteDigest) + kv('修订后摘要',batch.card.suiteDigest) +
     kv('程序结果摘要',batch.card.predictionDigest))
@@ -71,7 +69,7 @@ function batchPanel() {
       ${filter('batchStatus','全部状态',batchStates)}</div></div>
       <div class="batch-items">${rows || hint('此组合没有案例，请更改筛选条件。')}</div></section>
       <section class="panel batch-detail">${visible.length ? batchDetail() : hint('未选中案例。')}</section></div>
-    <p class="hint">指标按分组计算。首轮 71/72 一致，修订 K013 参考标签后重新计分。分歧数据由脚本模拟，协作台单独统计实际收卷。</p></section>`
+    <p class="hint">仅显示自动核验指标。首轮 71/72 一致，修订 K013 参考标签后重新计分。</p></section>`
 }
 function batchDetail() {
   const id = selection47.id

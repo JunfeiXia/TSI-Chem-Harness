@@ -3,7 +3,7 @@ import schema from './intake.json' with { type: 'json' }
 
 // Project review aids only. No case IDs, answers, external rules or dossier data.
 const titles = new Map(schema.sheets.map(s => [s.key, s.title]))
-const version = '1.0.0'
+const version = '1.1.0'
 const stock = ['sources', 'steps', 'uses']
 const capacity = ['scope', ...stock, 'equipment']
 const inspection = ['scope', 'steps', 'inspections']
@@ -407,11 +407,133 @@ const compliance = [
   }
 ]
 
+// The first three steps are the published 1.0.0 text. The new edition
+// specifies what to record for each decision and indexes the intake fields.
+const detail = {
+  'PROC-01': [
+    'uses.step uses.amount uses.unit steps.amount steps.residue steps.unit',
+    '把差额按“领用合计减产出减余料”记录，写明换算单位。正负方向分别提示输入侧或输出侧账面偏大。'
+  ],
+  'PROC-02': [
+    'sources.amount sources.unit uses.amount uses.unit steps.amount steps.residue steps.unit',
+    '记录原始小数串和单位。零领用定位到单张领用单，零可用量定位到批次来源，两项不要合并记账。'
+  ],
+  'PROC-03': [
+    'sources.lot sources.amount steps.lot steps.amount uses.lot uses.amount uses.step steps.state steps.reviewer',
+    '为每个去向列出领用编号、接收工序和已核实小计。若同批分给多步，在同一批次行汇总后再列超量差额。'
+  ],
+  'PROC-04': [
+    'sources.lot sources.state sources.reviewer steps.lot steps.state steps.reviewer uses.lot uses.step',
+    '单列未核实领用。仅在全部去向都可信时，才把可用量减领用合计记作未分配余额。'
+  ],
+  'PROC-05': [
+    'steps.ref steps.state steps.reviewer steps.lot uses.step uses.lot',
+    '记录受影响的输入批号、产出批号与各自的分配检查编号，分别标明工序否决和证据未核实。'
+  ],
+  'EQ-01': [
+    'scope.process sources.supplier sources.spec steps.asset steps.seq uses.lot uses.step equipment.asset equipment.scopeKey',
+    '把旧证明摘要和本步摘要并列，沿实际领用关系定位最早发生变化的上游。保留未变化分支的独立核对结果。'
+  ],
+  'EQ-02': [
+    'steps.min steps.max steps.volumeUnit equipment.min equipment.max equipment.volumeUnit',
+    '并列记录两组换算后的端点。若仅在端点接触，另查需求是否恰好为该单点，避免把部分重叠误作完全覆盖。'
+  ],
+  'EQ-03': [
+    'steps.state steps.reviewer equipment.asset equipment.scopeKey equipment.state equipment.reviewer',
+    '按设备和工序摘要列候选清单。注明否决来自哪份证明，或仍有哪几份记录无法唯一选定。'
+  ],
+  'EQ-04': [
+    'scope.site scope.line steps.asset inspections.step inspections.site inspections.line inspections.asset',
+    '分别记录本工序检验单总数与位置、设备均相符的数量，说明缺单还是范围变化。'
+  ],
+  'EQ-05': [
+    'scope.start scope.end steps.asset inspections.step inspections.from inspections.until',
+    '将较晚的起日与较早的止日作为交集边界。前者晚于后者时没有交集，二者相等时只交于一天。'
+  ],
+  'EQ-06': [
+    'scope.start scope.end steps.asset inspections.step inspections.state inspections.reviewer',
+    '区分同范围的已撤回记录和完全错开时段的旧记录。前者若日期相交仍计入候选数，后者不计入。'
+  ],
+  'MAT-01': [
+    'sources.ref sources.supplier sources.lot sources.spec sources.amount sources.unit sources.state sources.reviewer',
+    '按来料编号并列记录批号和复核状态。编号相同但供应商或规格变化时，在本版重新追查资质关联。'
+  ],
+  'MAT-02': [
+    'sources.lot sources.state sources.reviewer uses.lot uses.step steps.ref',
+    '把来源否决与每笔直接领用的交接记录并排，标明哪些检查因缺少可信实测来源而待核。'
+  ],
+  'MAT-03': [
+    'scope.start scope.end sources.ref sources.supplier sources.lot sources.spec supply.source supply.supplier supply.lot supply.spec',
+    '逐项标记三项身份字段是否相同。即便资质上的供应商、规格均一致，也单列批号不符的记录。'
+  ],
+  'MAT-04': [
+    'scope.start scope.end sources.ref supply.source supply.from supply.until',
+    '以资质原件为行记录申请首日和末日是否覆盖。仅覆盖中间一段时，把首尾两段缺口分列。'
+  ],
+  'MAT-05': [
+    'scope.start scope.end sources.ref supply.source supply.state supply.reviewer supply.from supply.until',
+    '记录本批每份候选的身份匹配和日期交集。遇同批相互矛盾的复核结果，单列适用否决及其复核依据。'
+  ],
+  'QA-01': [
+    'sources.lot sources.state steps.lot steps.state steps.ref uses.lot uses.step',
+    '按“领用编号、来源原件、接收工序”记录每条交接。若来源为中间批，只取产出该批的工序实测。'
+  ],
+  'QA-02': [
+    'sources.analyte sources.method sources.low sources.high steps.analyte steps.method steps.low steps.high uses.analyte uses.method uses.low uses.high',
+    '分开标明实测端与接收端是否整组缺失。两侧都缺时列出两份待查原件，避免补齐一侧就结束复核。'
+  ],
+  'QA-03': [
+    'sources.analyte steps.analyte uses.analyte uses.lot',
+    '按领用位置并列记录两端的杂质编号，注明各自来源，保留原编号的全部字母和数字。'
+  ],
+  'QA-04': [
+    'sources.method steps.method uses.method uses.lot uses.step',
+    '按批号汇总所有接收位置的方法编号。若来源和接收方同时改号，仍需逐一核实各位置的本版依据。'
+  ],
+  'QA-05': [
+    'sources.low sources.high steps.low steps.high uses.low uses.high uses.lot',
+    '并列两端上下限，记录下限越界、上限越界或两端均越界。端点相等计入闭区间。'
+  ],
+  'COMP-01': [
+    'scope.dossierId scope.kind scope.site scope.line scope.process sources.lot steps.ref uses.lot compliance.scopeKey',
+    '列出范围变更涉及的来料和工序，并单列日期、实测值等摘要外字段，分别对照时段或质量检查。'
+  ],
+  'COMP-02': [
+    'scope.start scope.end compliance.scopeKey compliance.from compliance.until',
+    '记下申请时段与各同范围凭据的交集。已过期和未开始的凭据分开列示，避免遗漏交界日。'
+  ],
+  'COMP-03': [
+    'scope.start scope.end compliance.ref compliance.scopeKey compliance.from compliance.until compliance.state',
+    '为每份候选独立标明覆盖段。若多份记录分别覆盖首尾，即使合起来没有日期缺口也保留歧义。'
+  ],
+  'COMP-04': [
+    'scope.start scope.end compliance.scopeKey compliance.from compliance.until compliance.state compliance.reviewer',
+    '把范围一致、期间相交、状态为否决、复核人可追溯四项依据列在同一原件下，禁止跨记录拼接。'
+  ],
+  'COMP-05': [
+    'scope.start scope.end compliance.scopeKey compliance.ref compliance.state compliance.reviewer',
+    '记录匹配凭据数量。缺整份凭据时列出所缺类型，已有凭据时列出具体待核字段与原件编号。'
+  ]
+}
+
+// Dates are part of the fictional exercise calendar, not a release history
+// or a validity claim about an external standard.
 export function reviewLibrary() {
-  const cards = Object.entries({ process, equipment, material, quality, compliance })
-    .flatMap(([domain, entries]) => entries.map(entry => ({
-      domain, version, status: 'reference', synthetic: true, authorized: false, ...entry,
-      tables: [...entry.tables], originals: entry.tables.map(table => titles.get(table))
-    })))
-  return structuredClone({ contract: 'tsi.knowledge/1', version, synthetic: true, authorized: false, cards })
+  const revisions = []
+  for (const [domain, entries] of Object.entries({ process, equipment, material, quality, compliance })) {
+    for (const entry of entries) {
+      const [fields, record] = detail[entry.id]
+      const common = {
+        domain, status: 'reference', synthetic: true, authorized: false, trust: 'synthetic_rule',
+        scope: { contract: 'tsi.intake/1', kind: 'synthetic' }, withdrawnOn: null, ...entry,
+        tables: [...entry.tables], originals: entry.tables.map(table => titles.get(table)), fields: fields.split(' ')
+      }
+      revisions.push(
+        { ...common, version: '1.0.0', validFrom: '2026-12-01', validUntil: '2027-11-30', supersedes: null },
+        { ...common, version, validFrom: '2026-12-13', validUntil: '2027-12-12', supersedes: '1.0.0',
+          steps: [...entry.steps, record] }
+      )
+    }
+  }
+  return { contract: 'tsi.knowledge/1', version, revisions: revisions.map(r => structuredClone(r)) }
 }

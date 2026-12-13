@@ -11,6 +11,7 @@ import { Script } from 'node:vm'
 import { compareRoutes, targetIds, routeModes, routeSites } from '../src/index.mjs'
 import { caseReview, challengeIds, knowledgeCatalog, rankEvidence, trialIds, trialReview } from '../src/index.mjs'
 import { buildPage } from '../src/workbench/page.mjs'
+import { autoBenchmark } from '../src/core/auto-benchmark.mjs'
 
 test('the standalone document is self-contained and independent of a server instance', () => {
   const html = buildPage()
@@ -22,6 +23,11 @@ test('the standalone document is self-contained and independent of a server inst
   assert.throws(() => buildPage('"><script>'), TypeError)
   assert.ok(buildPage('instance').includes('content="instance"'))
   assert.equal(buildPage(), html)
+  const data = JSON.parse(html.match(/id="data">([\s\S]*?)<\/script>/)[1])
+  assert.deepEqual(data.trial, autoBenchmark())
+  assert.equal(data.batch.card.simulatedReview, null)
+  assert.ok(data.batch.card.rows.every(row => row.dual === null))
+  assert.doesNotMatch(html, /TSI-trial-control|trial-wins">|等待独立答卷/)
 })
 
 test('every selectable view reproduces core scores, source records and digest', () => {

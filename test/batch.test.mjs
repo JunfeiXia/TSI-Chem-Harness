@@ -71,7 +71,9 @@ test('first-pass disagreement is confined to the K013 label and leaves all predi
   assert.equal(first.predictionDigest, current.predictionDigest)
   assert.notEqual(first.suiteDigest, current.suiteDigest)
   assert.equal(current.status, 'PASS')
-  assert.equal(current.contract, 'tsi.scorecard/1')
+  assert.equal(current.contract, 'tsi.scorecard/2')
+  assert.equal(current.humanEvaluation, null)
+  assert.equal(current.simulatedReview, null)
   assert.equal(current.synthetic, true)
   assert.equal(current.authorized, false)
   assert.deepEqual(current.total.exact, measure(72, 72))
@@ -80,7 +82,7 @@ test('first-pass disagreement is confined to the K013 label and leaves all predi
   for (const { digest, ...body } of [first, current]) assert.equal(digest, fingerprint(body))
 })
 
-test('groups, splits and the scripted pair exercise use their own denominators', () => {
+test('groups and splits keep their own denominators and leave all reviewer fields empty', () => {
   const { total, groups, splits, rows } = current
   for (const [m, clean, gaps, conflicts, blocks, recheck] of [
     [total, 24, 23, 25, 33, 668], [groups.supplier, 6, 5, 7, 8, 161],
@@ -100,14 +102,12 @@ test('groups, splits and the scripted pair exercise use their own denominators',
     assert.deepEqual(m.falseAlarm, measure(0, clean))
     assert.deepEqual(m.wrongCarry, measure(0, recheck))
     assert.deepEqual(m.extraReview, measure(0, m.tasks - recheck))
-    assert.equal(m.missingPairs, m.cases / 6)
-    assert.equal(m.citationOnly, m.cases / 6)
-    assert.deepEqual(m.scriptedDisputes, measure(m.cases / 3, m.cases - m.missingPairs))
+    assert.equal(m.missingPairs, null)
+    assert.equal(m.citationOnly, null)
+    assert.equal(m.scriptedDisputes, null)
   }
   assert.deepEqual(groups.line.extraReview, { count: 0, total: 0, rate: null })
-  assert.ok(rows.every(r => r.dual.mode === 'scripted'))
-  assert.equal(rows.filter(r => r.dual.cause === 'verdict').length, 12)
-  assert.equal(rows.filter(r => r.dual.cause === 'citation').length, 12)
+  assert.ok(rows.every(r => r.dual === null))
 })
 
 test('incomplete, duplicated, mismatched or inconsistent predictions cannot be scored', () => {

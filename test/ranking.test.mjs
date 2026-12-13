@@ -60,7 +60,10 @@ test('all 126 public rankings preserve P4.8 lead order, original records, checks
     const { before, after } = review
     const { digest, ...result } = rankEvidence(id)
     assert.equal(result.contract, 'tsi.ranking/1')
-    assert.equal(result.version, '1.0.0')
+    assert.equal(result.version, '1.1.1')
+    assert.equal(result.priorVersion, '1.0.0')
+    assert.deepEqual(result.prior.toSorted(), result.ranked.map(r => r.ref).sort())
+    assert.ok(result.ranked.every(r => Number.isSafeInteger(r.linkScore)))
     assert.equal(result.caseId, id)
     assert.equal(result.source, 'local')
     assert.equal(result.synthetic, true)

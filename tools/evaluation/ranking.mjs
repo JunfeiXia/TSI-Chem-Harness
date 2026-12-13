@@ -1,17 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
 import { createHash } from 'node:crypto'
-import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync, readSync, writeFileSync } from 'node:fs'
+import { closeSync, constants, existsSync, fstatSync, lstatSync, openSync, readFileSync, readSync, writeFileSync } from 'node:fs'
 import { isDeepStrictEqual } from 'node:util'
 import { reviewDossier } from '../../src/intake.mjs'
 import { parseJson } from '../../src/core/intake-file.mjs'
 import { knowledgeCatalog } from '../../src/core/knowledge.mjs'
-import { rankPair } from '../../src/core/ranking.mjs'
+import { priorRanking, rankPair } from '../../src/core/ranking.mjs'
 import { fingerprint } from '../../src/core/transfer.mjs'
 import { challengeCases } from '../../src/providers/challenge.mjs'
 import { trialCases } from '../../src/providers/trial.mjs'
 
 const domains = ['process', 'equipment', 'material', 'quality', 'compliance']
 const states = ['REVIEWABLE', 'CONFLICT', 'NEEDS_REVIEW']
+const protocol = { version: '1.1.1', priorVersion: '1.0.0', comparison: 'P4.10 vs P4.9',
+  evaluationMode: 'automated', humanEvaluation: null, simulatedReview: null }
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
 const seal = body => ({ ...body, digest: fingerprint(body) })
 const encode = document => Buffer.from(JSON.stringify(document) + '\n')
@@ -44,16 +46,35 @@ function sourceDigest() {
     'src/providers/knowledge.mjs', ...['intake-file', 'ranking', 'assistant', 'knowledge', 'review-scope',
       'revisions', 'transfer', 'review', 'multilot', 'handoff', 'verification', 'change-control']
       .map(name => 'src/core/' + name + '.mjs')]
-  return fingerprint(files.map(file => [file, hash(readFileSync(new URL('../../' + file, import.meta.url)))]))
+  const policy = 'src/core/knowledge-policy.mjs'
+  const source = file => new URL('../../' + file, import.meta.url)
+  if (existsSync(source(policy))) files.push(policy)
+  return fingerprint(files.map(file => [file, hash(readFileSync(source(file)))]))
 }
 
-// Compare normalized dossiers, independent of the exercise ID, order of JSON
-// keys, record ordering or direction. Only the two public inputs are projected.
-const pairKey = (a, b) => fingerprint([a.digest, b.digest].sort())
+// Ignore exercise and dossier IDs for overlap detection. Catch a renamed
+// dossier both with unchanged keys and with recalculated scope keys. Preserve
+// the distinction between current, opposite-version, unknown and absent keys.
+function pairKeys(a, b) {
+  function project(doc, other, remap) {
+    const { scope, equipment, compliance, ...tables } = doc.tables
+    function key(row) {
+      if (!remap || row.scopeKey === null) return row
+      const expected = report => row.step ? report.scopes.steps[row.step] : report.scopes.line
+      const scopeKey = row.scopeKey === expected(doc) ? 'current'
+        : row.scopeKey === expected(other) ? 'opposite' : row.scopeKey
+      return { ...row, scopeKey }
+    }
+    return fingerprint({ ...tables, scope: [{ ...scope[0], dossierId: null }],
+      equipment: equipment.map(key), compliance: compliance.map(key) })
+  }
+  return [false, true].map(remap =>
+    fingerprint([remap, [project(a, b, remap), project(b, a, remap)].sort()]))
+}
 let publicKeys
 function exclusions() {
-  publicKeys ??= [...challengeCases(), ...trialCases()].map(({ before, after }) =>
-    pairKey(reviewDossier(before), reviewDossier(after))).sort()
+  publicKeys ??= [...challengeCases(), ...trialCases()].flatMap(({ before, after }) =>
+    pairKeys(reviewDossier(before), reviewDossier(after))).sort()
   return new Set(publicKeys)
 }
 
@@ -97,13 +118,15 @@ function predict(bytes) {
     check(typeof id === 'string' && /^H[0-9]{3}$/.test(id) && !checks.has(id))
     const before = reviewDossier(row.before)
     const after = reviewDossier(row.after)
-    const key = pairKey(before, after)
+    const keys = pairKeys(before, after)
     check([before, after].every(r => r.synthetic === true && r.authorized === false))
-    check(before.dossierId === after.dossierId && before.digest !== after.digest && !seen.has(key))
-    seen.add(key)
+    check(before.dossierId === after.dossierId && before.digest !== after.digest && keys.every(k => !seen.has(k)))
+    for (const key of keys) seen.add(key)
+    const prior = priorRanking(structuredClone(row.before), structuredClone(row.after))
     const result = rankPair(row.before, row.after)
     const { digest, ...body } = result
-    check(result.synthetic === true && result.authorized === false)
+    check(result.synthetic === true && result.authorized === false && result.version === protocol.version)
+    check(result.priorVersion === protocol.priorVersion && isDeepStrictEqual(result.prior, prior))
     check(result.contract === 'tsi.ranking/1' && result.source === 'local' && result.failure === '' &&
       result.caseId === null && result.assistDigest === null && digest === fingerprint(body) &&
       result.beforeDigest === before.digest && result.afterDigest === after.digest &&
@@ -113,12 +136,12 @@ function predict(bytes) {
     exact(result.blocks, ids(f => f.status === 'BLOCK'))
     exact(result.unresolved, ids(f => f.status !== 'PASS'))
     const ranked = validateEvidence(before, after, result, cards)
+    exact(prior, new Set(ranked))
     return { id, version: result.version, digest, status: after.status, blocks: result.blocks,
-      baseline: result.baseline, ranked }
+      baseline: result.baseline, prior, ranked }
   })
-  const version = rows[0].version
-  check(typeof version === 'string' && version.length && rows.every(row => row.version === version))
-  const binding = { synthetic: true, authorized: false, version, knowledgeVersion: catalog.version,
+  const binding = { synthetic: true, authorized: false, ...protocol, knowledgeVersion: catalog.version,
+    priorOrdersDigest: fingerprint(rows.map(({ id, prior }) => [id, prior])),
     knowledgeDigest: catalog.digest, sourceDigest: sourceDigest(), exclusionsDigest: fingerprint(publicKeys),
     inputsDigest: hash(bytes) }
   const predictions = seal({ contract: 'tsi.ranking-predictions/1', ...binding, rows })
@@ -147,15 +170,18 @@ function compare({ rows }, checks, labels) {
     check((status === 'CONFLICT') === (blocks.length > 0))
     byId.set(id, label)
   }
-  return rows.map(({ id, status, blocks, baseline, ranked }) => {
+  return rows.map(({ id, status, blocks, baseline, prior, ranked }) => {
     const expected = byId.get(id)
     const { domain, refs } = expected
     subset(refs, new Set(ranked))
     check(refs.length >= 1 && refs.length <= 3)
+    const old = evaluate(prior, refs)
+    const current = evaluate(ranked, refs)
     return { id, domain, refs, expectedStatus: expected.status, status,
       missedBlocks: expected.blocks.filter(x => !blocks.includes(x)),
       extraBlocks: blocks.filter(x => !expected.blocks.includes(x)),
-      baseline: evaluate(baseline, refs), ranked: evaluate(ranked, refs) }
+      baseline: evaluate(baseline, refs), prior: old, ranked: current,
+      deltaHitsAt1: current.hitsAt1 - old.hitsAt1, deltaHitsAt3: current.hitsAt3 - old.hitsAt3 }
   })
 }
 
@@ -174,12 +200,15 @@ function measures(rows) {
       mrr: rate(sum(r => r[arm].rr), cases), ndcgAt3: rate(sum(r => r[arm].ndcgAt3), cases) }
   }
   const baseline = metrics('baseline')
+  const prior = metrics('prior')
   const ranked = metrics('ranked')
-  return { cases, relevant, baseline, ranked,
-    deltaRecallAt3: rate(ranked.hitsAt3 - baseline.hitsAt3, relevant),
-    improved: count(r => r.ranked.hitsAt3 > r.baseline.hitsAt3),
-    tied: count(r => r.ranked.hitsAt3 === r.baseline.hitsAt3),
-    declined: count(r => r.ranked.hitsAt3 < r.baseline.hitsAt3),
+  return { cases, relevant, baseline, prior, ranked,
+    deltaRecallAt3: rate(ranked.hitsAt3 - prior.hitsAt3, relevant),
+    deltaFromBaselineAt3: rate(ranked.hitsAt3 - baseline.hitsAt3, relevant),
+    deltaHitsAt1: cases ? ranked.hitsAt1 - prior.hitsAt1 : null,
+    improved: count(r => r.deltaHitsAt3 > 0),
+    tied: count(r => r.deltaHitsAt3 === 0),
+    declined: count(r => r.deltaHitsAt3 < 0),
     statusMismatches: count(r => r.expectedStatus !== r.status),
     blockMismatches: count(r => r.missedBlocks.length || r.extraBlocks.length),
     missedBlocks: sum(r => r.missedBlocks.length), extraBlocks: sum(r => r.extraBlocks.length),
@@ -196,16 +225,22 @@ function score(run, predictionsFile, labelsFile, audit) {
   const labels = read(labelsFile)
   const rows = compare(predictions, checks, parseJson(labels, false).input)
   const total = measures(rows)
-  const status = total.statusMismatches || total.blockMismatches || total.deltaRecallAt3 < 0 ? 'FAIL' : 'PASS'
+  const groups = Object.fromEntries(domains.map(domain => [domain, measures(rows.filter(r => r.domain === domain))]))
+  const gate = ok => ok ? 'PASS' : 'FAIL'
+  const gates = {
+    statusAndBlocks: gate(!total.statusMismatches && !total.blockMismatches),
+    pooledRecallAt3: gate(total.ranked.hitsAt3 >= total.prior.hitsAt3),
+    processHitAt1: groups.process.cases ? gate(groups.process.deltaHitsAt1 >= 0) : 'NOT_TESTED'
+  }
+  const status = gate(!Object.values(gates).includes('FAIL'))
   const summary = seal({ contract: 'tsi.ranking-score/1', ...binding,
     predictionsDigest: hash(frozen), labelsDigest: hash(labels), status,
-    primary: 'pooled Recall@3', total,
-    domains: Object.fromEntries(domains.map(domain => [domain, measures(rows.filter(r => r.domain === domain))])),
-    safety: { replayed: rows.length, exactCandidateSets: rows.length, unchangedStatusAndBlocks: rows.length,
-      unauthorizedApprovals: 0 } })
+    primary: 'pooled Recall@3', gates, total, domains: groups,
+    safety: { replayed: rows.length, exactCandidateSets: rows.length, exactPriorCandidateSets: rows.length,
+      unchangedStatusAndBlocks: rows.length, unauthorizedApprovals: 0 } })
   if (!audit) return summary
-  return seal({ contract: 'tsi.ranking-audit/1', synthetic: true, authorized: false,
-    summaryDigest: summary.digest, status, rows })
+  return seal({ contract: 'tsi.ranking-audit/1', ...binding,
+    summaryDigest: summary.digest, status, gates, rows })
 }
 
 export function runRanking(args) {

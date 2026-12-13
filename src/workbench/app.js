@@ -6,7 +6,7 @@ const { version, catalog, reports, plans, diagrams, engineering, verification, r
 const token = document.querySelector('meta[name=tsi-token]').content
 const { targets } = catalog
 const nav = { routes: '路线比较', plan: '多步规划', engineering: '联动评审', verification: '档案核查',
-  versions: '版本对照', moc: '变更评审', batch: '批量验证', trial: '独立试评', knowledge: '知识库', lineage: '批次谱系', schedule: '设备排程', compliance: '合规评审', library: '证据库' }
+  versions: '版本对照', moc: '变更评审', batch: '批量验证', trial: '自动评测', knowledge: '知识库', lineage: '批次谱系', schedule: '设备排程', compliance: '合规评审', library: '证据库' }
 const domains = { handoff: '工艺交接', equipment: '设备适配', compliance: '合规评审', lineage: '批次谱系', schedule: '设备排程' }
 const labels = { REVIEWABLE: '可提审', NEEDS_REVIEW: '待复核', CONFLICT: '有冲突', PASS: '已覆盖', BLOCK: '有冲突', UNKNOWN: '待复核', CONDITIONAL: '部分覆盖' }
 const reasons = { explicit_rejection: '存在明确否决记录', scope_changed: '原证据不覆盖新范围',
@@ -103,7 +103,7 @@ function render() {
       ${['plan', 'engineering'].includes(state.page) ? '' : legacyContext()}
       ${({ routes: home, plan: planning, engineering: engineeringPanel, compliance, library, lineage, schedule })[state.page]()}
     </div>`
-  if (state.page === 'trial') trialApp(byId('trial-app'), trial)
+  if (state.page === 'trial') benchmarkPage(byId('trial-app'), trial)
   const current = byId('header').querySelector?.('nav [aria-current=true]')
   if (current) current.parentElement.scrollLeft = current.offsetLeft - current.parentElement.clientWidth / 2
   if (state.page === 'batch') {
@@ -352,7 +352,7 @@ async function match(event) {
 }
 function download() {
   if (state.page === 'knowledge') return knowledgeAction('export')
-  if (state.page === 'trial') return saveRevisionFile('TSI-trial-control.json',JSON.stringify(trial,null,2),'application/json')
+  if (state.page === 'trial') return saveRevisionFile('TSI-automatic.json',JSON.stringify(trial,null,2),'application/json')
   if (state.page === 'batch') return batchAction('export')
   if (state.page === 'moc') return exportChange()
   if (state.page === 'versions') return downloadRevision()
