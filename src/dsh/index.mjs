@@ -2,6 +2,8 @@
 import { createHash } from 'node:crypto'
 import { closeSync, constants, fstatSync, lstatSync, openSync, readSync } from 'node:fs'
 import { isAbsolute } from 'node:path'
+import { changeScenarios, changeSummary } from '../change.mjs'
+import { reviewRoles } from '../core/review-scope.mjs'
 import {
   compareRoutes, createHarness, lineageDemo, lineageScenarios, routeModes, routeSites,
   engineeringChanges, loadPrecedents, planSupplies, reviewEngineering, reviewPlan,
@@ -415,6 +417,39 @@ function registerRevisions(ctx) {
   })
 }
 
+// Expose the state of a fixed change review only. No revision input, vote,
+// reviewer identity or write operation is available through this tool.
+function registerChange(ctx) {
+  const choices = { scenario: changeScenarios }
+  const properties = enumProperties(choices)
+  const integer = { type: 'integer' }
+  ctx.tools.register({
+    name: 'tsi_chem_review_change',
+    description: 'Inspect a fictional change review for supplier replacement, supplementary evidence, dispute, closure, overdraw or line transfer. Read-only, no votes, closure actions or operational authorization.',
+    parameters: closed(properties),
+    output: {
+      schema: closed({
+        contract: { type: 'string', const: 'tsi.change-summary/1' }, ...properties,
+        synthetic: { type: 'boolean', const: true }, authorized: { type: 'boolean', const: false },
+        stage: { type: 'string', enum: ['REVIEW', 'REWORK', 'DISPUTE', 'READY', 'CLOSED'] },
+        from: integer, to: integer,
+        pendingRoles: { type: 'array', items: { type: 'string', enum: [...reviewRoles] } },
+        retained: integer, recheck: integer,
+        unresolved: { type: 'array', items: { type: 'string' } },
+        independent: { type: 'string', enum: ['PENDING', 'DISPUTED', 'ALIGNED', 'ADJUDICATED'] },
+        canClose: { type: 'boolean' },
+      }),
+      render(_args, value) { return [{ type: 'text', text: JSON.stringify(value) }] },
+    },
+    async execute(args, exec) {
+      exec.signal.throwIfAborted()
+      const selected = parseRouteArgs(args, choices, 'scenario')
+      if (!selected) throw new TypeError('Expected a built-in change scenario.')
+      return changeSummary(selected.scenario)
+    },
+  })
+}
+
 export function apply(ctx) {
   registerDemo(ctx, 'tsi_chem_review_demo',
     'Review one built-in synthetic chemistry dossier. Read-only demo, never an operational approval. No user data or paths accepted.',
@@ -432,5 +467,6 @@ export function apply(ctx) {
   registerEngineering(ctx)
   registerDossier(ctx)
   registerRevisions(ctx)
+  registerChange(ctx)
   registerSummary(ctx, process.env.TSI_ORD_SUMMARY)
 }

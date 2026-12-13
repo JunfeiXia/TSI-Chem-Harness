@@ -146,19 +146,41 @@ function publish(base, dir, revision) {
   }
 }
 
+// Coordinate the short publication step across both journals. A change
+// cannot close against a moving head, even with two local CLI processes.
+export function withDossierWrite(root, id, operation) {
+  if (!validId(id) || !directory(root).exists) throw new Error('Missing dossier')
+  const lock = join(root, '.write-' + id)
+  let fd
+  try {
+    fd = openSync(lock, 'wx', 0o600)
+  } catch (err) {
+    if (err.code === 'EEXIST') throw new Error('Stale or busy dossier')
+    throw err
+  }
+  try { return operation() } finally { closeSync(fd); unlinkSync(lock) }
+}
+
+// Private storage primitives reused by the change journal, not part of the package API.
+export const journal = { directory, filename, readFile, publish, encode, validId, validHash }
+
 export function appendRevision(root, input, parent) {
   if (parent !== null && !validHash(parent)) throw new TypeError('Expected explicit parent hash or null')
   const report = reviewDossier(input)
   const { dossierId, synthetic, status, digest } = report
-  const { base, dir, head } = history(root, dossierId)
-  if (parent !== (head?.hash ?? null)) throw new Error('Stale revision parent')
-  if (head) compatible(head.report, report)
-  if (digest === head?.digest) return { created: false, revision: head }
-  const body = { contract, version: (head?.version ?? 0) + 1, parent, digest, dossierId, synthetic,
-    authorized: false, engine: pkg.version, recordedAt: new Date().toISOString(), status, report }
-  const revision = { ...body, hash: fingerprint(body) }
-  publish(base, dir, revision)
-  return { created: true, revision }
+  function append() {
+    const { base, dir, head } = history(root, dossierId)
+    if (parent !== (head?.hash ?? null)) throw new Error('Stale revision parent')
+    if (head) compatible(head.report, report)
+    if (digest === head?.digest) return { created: false, revision: head }
+    const body = { contract, version: (head?.version ?? 0) + 1, parent, digest, dossierId, synthetic,
+      authorized: false, engine: pkg.version, recordedAt: new Date().toISOString(), status, report }
+    const revision = { ...body, hash: fingerprint(body) }
+    publish(base, dir, revision)
+    return { created: true, revision }
+  }
+  // Creation already races solely on the first, no-clobber hard link.
+  return parent === null ? append() : withDossierWrite(resolve(root), dossierId, append)
 }
 
 function pairs(oldRows, newRows, primary) {

@@ -27,6 +27,11 @@ const dist = [
   'src/core/verification.mjs', 'src/providers/verification.mjs', 'src/verification.mjs',
   'src/workbench/verification-ui.js', 'src/workbench/verification.css',
   'docs/intake.md', 'docs/multilot.md', 'docs/revisions.md',
+  'docs/change.md', 'docs/independent.md', 'docs/review-scope.md',
+  'src/change.mjs', 'src/change-cli.mjs', 'src/core/review-scope.mjs', 'src/core/independent.mjs',
+  'src/core/change-control.mjs', 'src/core/change-store.mjs', 'src/workbench/ballot.mjs',
+  'src/workbench/opinion.mjs', 'src/workbench/change-ui.js', 'src/workbench/change.css',
+  'src/workbench/change-report.mjs',
   'src/providers/intake.json', 'src/providers/dossier-example.json',
   'src/core/intake-file.mjs', 'src/core/multilot.mjs', 'src/core/revisions.mjs',
   'src/intake.mjs', 'src/dossier.mjs', 'src/dossier-cli.mjs', 'tools/intake/read_xlsx.py',
@@ -50,6 +55,8 @@ const repo = [...dist, '.gitattributes', '.gitignore', '.github/workflows/ci.yml
   'test/verification.test.mjs', 'test/verification-page.test.mjs', 'test/sheet.test.mjs', 'test/verify.test.mjs',
   'test/intake.test.mjs', 'test/multilot.test.mjs', 'test/revisions.test.mjs', 'test/preview.test.mjs',
   'test/xlsx.test.mjs', 'test/revision-report.test.mjs',
+  'test/change.test.mjs', 'test/change-store.test.mjs', 'test/change-report.test.mjs',
+  'test/review-scope.test.mjs', 'test/independent.test.mjs', 'test/opinion.test.mjs',
   'tools/chem/test_engine.py', 'test/routes.test.mjs', 'test/server.test.mjs', 'test/workbench.test.mjs',
   'tools/ord/audit.py', 'tools/ord/records.py', 'tools/ord/requirements.txt', 'tools/ord/test_audit.py']
 

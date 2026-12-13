@@ -4,6 +4,7 @@ import test from 'node:test'
 import { createContext, runInContext } from 'node:vm'
 import { compareDemoRevisions, revisionIds, verificationDemo, verificationIds } from '../src/index.mjs'
 import { buildPage } from '../src/workbench/page.mjs'
+import { changeScenarios, changeDemo } from '../src/change.mjs'
 
 // Exercise the actual inline script with minimal DOM sinks. Browser layout
 // and downloads are checked separately from these offline contract tests.
@@ -11,13 +12,37 @@ function page(html, hash) {
   const data = html.match(/id="data">([\s\S]*?)<\/script>/)[1]
   const nodes = { header: {}, main: {}, footer: {}, data: { textContent: data },
     drawer: { classList: { toggle() {} }, showModal() { this.open = true }, close() { this.open = false } } }
-  const context = createContext({ location: { hash }, window: { addEventListener() {} },
+  const context = createContext({ location: { hash }, window: { addEventListener() {}, scrollTo() {} },
     document: { addEventListener() {}, getElementById: id => nodes[id],
       querySelector: selector => selector.startsWith('meta') ? { content: '' } : null } })
   runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1], context)
   const { verification: views, revisions } = JSON.parse(data)
   return { ...nodes, views, revisions, act: context.act }
 }
+
+test('each offline change review resolves task origins and links to its baseline comparison', async () => {
+  const html = buildPage()
+  const { main, drawer, act, revisions } = page(html, '#moc/supplement')
+  assert.match(main.innerHTML, /8\/14/)
+  assert.deepEqual(Object.keys(revisions.requests), changeScenarios)
+  for (const key of changeScenarios) {
+    const report = changeDemo(key)
+    assert.deepEqual(revisions.requests[key], report)
+    await act('moc/' + key)
+    assert.equal(main.innerHTML.match(/class="opinion /g).length, 14)
+    assert.doesNotMatch(main.innerHTML, /undefined|<input|<form/)
+    for (const task of report.tasks) {
+      await act('moc/task:' + task.id)
+      assert.ok(drawer.innerHTML.includes(task.digest))
+      if (task.opinion) assert.ok(drawer.innerHTML.includes(task.opinion.binding))
+    }
+    await act('moc/diff')
+    assert.ok(main.innerHTML.includes('value="R' + report.before.version + '" selected'))
+    assert.ok(main.innerHTML.includes('value="R' + report.after.version + '" selected'))
+    await act('page/moc')
+  }
+  assert.match(page(html, '#moc/constructor').main.innerHTML, /换商申请/)
+})
 
 test('offline revision bookmarks use only public fixtures, including the fallback pair', async () => {
   const html = buildPage()

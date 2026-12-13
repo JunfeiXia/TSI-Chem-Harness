@@ -20,6 +20,9 @@ export { reviewDossier } from './intake.mjs'
 export { readDossierFile } from './core/intake-file.mjs'
 export { compareDemoRevisions, revisionIds } from './dossier.mjs'
 export { appendRevision, readRevision, listRevisions, compareRevisions, diffDossiers } from './core/revisions.mjs'
+export { reviewRoles, reviewScopes } from './core/review-scope.mjs'
+export { changeDemo, changeScenarios, changeSummary } from './change.mjs'
+export { changePacket, readChange, submitChange } from './core/change-store.mjs'
 
 // Adapters are trusted code supplied at composition time, never loaded from tool arguments.
 export function createHarness({ provider = synthetic } = {}) {

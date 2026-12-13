@@ -7,6 +7,7 @@ import { planRoutes, planSupplies } from '../core/planner.mjs'
 import { engineeringChanges, reviewEngineering } from '../engineering.mjs'
 import { verificationIds, verificationDemo } from '../verification.mjs'
 import { demoInput, revisionIds } from '../dossier.mjs'
+import { changeDemo, changeScenarios } from '../change.mjs'
 import { reviewDossier } from '../intake.mjs'
 import { diffDossiers } from '../core/revisions.mjs'
 import { reasons } from './revision-report.mjs'
@@ -81,7 +82,8 @@ function versionSamples() {
   }
   const files = Object.fromEntries(['template', 'example'].map(id => [id,
     readFileSync(new URL('../../templates/' + id + '.xlsx', import.meta.url), 'base64')]))
-  return { versions, comparisons, files, sheets: intake.sheets, reasons }
+  const requests = Object.fromEntries(changeScenarios.map(key => [key, changeDemo(key)]))
+  return { versions, comparisons, files, sheets: intake.sheets, reasons, requests }
 }
 
 const text = name => readFileSync(new URL(name, import.meta.url), 'utf8')
@@ -108,7 +110,8 @@ export function buildPage(token = '', index = loadPrecedents()) {
 ${text('plan.css')}
 ${text('engineering.css')}
 ${text('verification.css')}
-${text('versions.css')}</style></head>
+${text('versions.css')}
+${text('change.css')}</style></head>
 <body>
 <header id="header"></header>
 <main id="main"></main>
@@ -121,6 +124,7 @@ ${text('plan-ui.js')}
 ${text('engineering-ui.js')}
 ${text('verification-ui.js')}
 ${text('versions-ui.js')}
+${text('change-ui.js')}
 openBookmark()
 render()</script>
 </body></html>`

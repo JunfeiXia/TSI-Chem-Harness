@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { apply, createHarness, inject, name } from '../src/dsh/index.mjs'
+import { changeSummary } from '../src/change.mjs'
 import {
   compareDemoRevisions, compareRoutes, lineageDemo, scaleupDemo, reviewEngineering, reviewPlan, loadPrecedents,
 } from '../src/index.mjs'
@@ -15,7 +16,7 @@ const lineageCases = ['baseline', 'overdraw', 'merge-mismatch', 'recycle-gap', '
   'resource-clash', 'transfer', 'combined']
 const demoNames = ['tsi_chem_review_demo', 'tsi_chem_review_scaleup', 'tsi_chem_review_lineage',
   'tsi_chem_compare_routes', 'tsi_chem_plan_routes', 'tsi_chem_review_engineering', 'tsi_chem_verify_dossier',
-  'tsi_chem_compare_revisions']
+  'tsi_chem_compare_revisions', 'tsi_chem_review_change']
 const active = { signal: new AbortController().signal }
 
 function mount(summaryPath) {
@@ -297,6 +298,67 @@ test('revision comparisons reject equal IDs, local data and invalid raw argument
   }
 })
 
+test('six change scenarios expose review summaries only, including dispute and closure', async () => {
+  const tool = registeredTool(8)
+  const choices = ['supplier', 'supplement', 'dispute', 'closed', 'overdraw', 'line']
+  const roles = ['research', 'process', 'equipment', 'quality', 'ehs', 'procurement']
+  assert.deepEqual(tool.parameters.required, ['scenario'])
+  assert.deepEqual(tool.parameters.properties.scenario.enum, choices)
+  assert.equal(tool.parameters.additionalProperties, false)
+  const schema = tool.output.schema
+  const keys = ['contract', 'scenario', 'synthetic', 'authorized', 'stage', 'from', 'to', 'pendingRoles',
+    'retained', 'recheck', 'unresolved', 'independent', 'canClose'].sort()
+  assert.deepEqual([...schema.required].sort(), keys)
+  assert.deepEqual(Object.keys(schema.properties).sort(), keys)
+  assert.equal(schema.additionalProperties, false)
+  assert.deepEqual(schema.properties.pendingRoles.items.enum, roles)
+  assert.equal(schema.properties.authorized.const, false)
+  assert.equal(schema.properties.synthetic.const, true)
+  for (const scenario of choices) {
+    const args = Object.freeze({ scenario })
+    const result = await tool.execute(args, active)
+    assert.deepEqual(Object.keys(result).sort(), keys)
+    assert.deepEqual(result, changeSummary(scenario))
+    assert.deepEqual(JSON.parse(tool.output.render(args, result)[0].text), result)
+    assert.equal(result.contract, 'tsi.change-summary/1')
+    assert.equal(result.scenario, scenario)
+    assert.equal(result.synthetic, true)
+    assert.equal(result.authorized, false)
+    assert.ok(schema.properties.stage.enum.includes(result.stage))
+    assert.ok(schema.properties.independent.enum.includes(result.independent))
+    assert.ok(result.pendingRoles.every(role => roles.includes(role)))
+    assert.equal(new Set(result.pendingRoles).size, result.pendingRoles.length)
+    assert.ok(result.unresolved.every(id => typeof id === 'string' && id.length > 0))
+    assert.equal(typeof result.canClose, 'boolean')
+    for (const n of [result.from, result.to]) assert.ok(Number.isSafeInteger(n) && n > 0)
+    for (const n of [result.retained, result.recheck]) assert.ok(Number.isSafeInteger(n) && n >= 0)
+    if (scenario === 'closed') assert.equal(result.stage, 'CLOSED')
+    if (scenario === 'dispute') assert.equal(result.independent, 'DISPUTED')
+    if (scenario === 'overdraw' || scenario === 'line') {
+      assert.ok(result.unresolved.includes('balance.allocation.B1'))
+      assert.equal(result.canClose, false)
+    }
+  }
+})
+
+test('change summaries reject local inputs, identities, votes and closure commands before dispatch', async () => {
+  const tool = registeredTool(8)
+  const valid = { scenario: 'supplier' }
+  const invalid = [null, [], {}, 'supplier', { scenario: '../secret' }, { scenario: 'SUPPLIER' },
+    { scenario: ['supplier'] }, { scenario: null }, Object.create(valid), Object.assign(Object.create({}), valid),
+    { get scenario() { throw new Error('secret') } }, { ...valid, [Symbol('secret')]: 1 },
+    Object.defineProperty({ ...valid }, 'hidden', { value: true })]
+  for (const key of ['path', 'vote', 'reviewer', 'role', 'from', 'to', 'close', 'authorized']) {
+    invalid.push({ ...valid, [key]: 'secret' })
+  }
+  for (const args of invalid) {
+    await assert.rejects(tool.execute(args, active), {
+      name: 'TypeError', message: 'Expected a built-in change scenario.',
+    })
+  }
+  await assert.rejects(tool.execute(valid, { signal: AbortSignal.abort() }), { name: 'AbortError' })
+})
+
 test('cancelled calls do not dispatch', async () => {
   for (const tool of mount()) {
     const args = tool.parameters.properties.targetId ? { targetId: 'BA' } : { scenario: 'baseline' }
@@ -336,6 +398,7 @@ test('verified external ORD summary is loaded once and exposed without tool argu
     const tools = mount(copy)
     unlinkSync(copy)
     assert.deepEqual(tools.map(tool => tool.name), [...demoNames, 'tsi_chem_review_ord'])
+    assert.deepEqual(await tools[8].execute({ scenario: 'dispute' }, active), changeSummary('dispute'))
     const diff = await tools[7].execute({ from: 'R2', to: 'R3' }, active)
     assert.equal(diff.authorized, false)
     assert.equal(diff.resolved.length, 4)

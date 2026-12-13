@@ -1,0 +1,81 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+.moc .scope h2 { font-size:23px }
+.moc .scope>.row { gap:16px; flex-wrap:wrap }
+.moc-nav { display:grid; grid-template-columns:repeat(6,1fr); border-bottom:1px solid var(--line) }
+.moc-nav button { padding:15px 8px; gap:9px; border-bottom:3px solid transparent; color:#4c616c }
+.moc-nav small { color:#829298; font-variant-numeric:tabular-nums }
+.moc-nav [aria-pressed=true] { color:#006d64; border-color:var(--good); background:#edf9f6; font-weight:650 }
+.moc-nav [aria-pressed=true] small { color:inherit }
+.moc-lead,.moc-kpi,.moc-note,.vote-line { display:flex; align-items:center; justify-content:space-between }
+.moc-lead { padding:22px 27px; gap:25px }
+.moc-lead h2 { font-size:21px; margin:11px 0 4px }
+.moc-lead p { color:#546772; margin:0 0 9px; font-size:14px; line-height:1.7 }
+.moc-stage { padding:3px 10px; border-radius:5px; font-size:12px; font-weight:650 }
+.moc-kpi { gap:0; flex-shrink:0; text-align:center }
+.moc-kpi>div { display:grid; gap:2px; min-width:115px; border-left:1px solid var(--line) }
+.moc-kpi b { font-size:26px; letter-spacing:-.5px; color:#104754 }
+.moc-grid { display:grid; grid-template-columns:minmax(0,1.8fr) minmax(320px,1fr); align-items:start; gap:18px; margin-top:18px }
+.moc-grid aside { display:grid; gap:16px }
+.duty-list,.seat-list { padding:0 24px 9px }
+.duty-row { display:grid; grid-template-columns:1.2fr repeat(3,1fr); gap:14px; align-items:center; padding:12px 0; text-align:center }
+.duty-row:first-child { padding:12px 0 7px }
+.duty-row>:first-child { text-align:left }
+.duty-row strong small { margin-left:10px; font-weight:400; font-size:12px }
+.duty-row+.duty-row,.vote-line+.vote-line,.moc-gap+.moc-gap { border-top:1px solid var(--line) }
+.duty-row .whole { grid-column:2/-1; display:grid; grid-template-columns:1fr 1fr 1fr; gap:14px; align-items:center }
+.duty-row .whole small { grid-column:1/3; text-align:left }
+.opinion { gap:4px; font-size:13px; border-radius:7px; padding:7px 3px; font-weight:600 }
+.moc .kept { color:#2c5a91; background:#eaf3ff }
+.moc .accepted { color:#046c5d; background:#e0f5ee }
+.moc .waiting { color:#865008; background:#fff1d7 }
+.moc .rejected { color:#a23333; background:#ffebeb }
+.opinion:hover { box-shadow:inset 0 0 0 1px currentColor }
+.moc-note { padding:14px 24px; background:#f7fafb; color:var(--muted); font-size:12px; flex-wrap:wrap; gap:8px; margin:0 }
+.vote-line,.moc-gap { padding:13px 0; gap:12px; text-align:left }
+.vote-line strong { font-size:14px }
+.vote-line div small,.moc-gap small { display:block; margin-top:3px; font-size:12px; overflow-wrap:anywhere }
+.moc-gap { justify-content:flex-start; font-size:13px; width:100% }
+.moc-gap svg { margin-left:auto }
+.moc .badge { flex-shrink:0 }
+@media(min-width:961px) {
+  nav { gap:clamp(4px,1vw,18px) }
+  nav button { font-size:14px; gap:5px }
+}
+@media(min-width:961px) and (max-width:1500px) {
+  nav svg { display:none }
+}
+@media(min-width:961px) and (max-width:1140px) {
+  nav { gap:5px }
+  nav button { font-size:13px; padding-inline:0 }
+}
+@media(max-width:1050px) {
+  .moc-kpi>div { min-width:90px }
+  .moc-lead h2 { font-size:18px }
+  .duty-list,.seat-list { padding:0 15px 8px }
+}
+@media(max-width:900px) {
+  .moc-grid { grid-template-columns:minmax(0,1fr) }
+  .moc-nav button { gap:4px; font-size:13px }
+  .moc-lead { display:block; padding:18px }
+  .moc-kpi { margin-top:14px; border-top:1px solid var(--line); padding-top:12px; justify-content:space-around }
+  .moc-kpi>div { min-width:0; flex:1 }
+  .moc-kpi>div:first-child { border:0 }
+  .moc-kpi b { font-size:22px }
+}
+@media(max-width:680px) {
+  .moc .scope h2 { font-size:18px }
+  .moc .scope>.row { gap:6px }
+  .moc-nav { grid-template-columns:repeat(3,1fr) }
+  .moc-nav button { padding:10px 1px; gap:5px; font-size:12px }
+  .moc-nav small { font-size:10px }
+  .moc-lead { padding:14px }
+  .moc-lead p { font-size:13px }
+  .moc-grid { gap:12px; margin-top:12px }
+  .duty-row,.duty-row .whole { gap:6px; font-size:13px }
+  .duty-row { grid-template-columns:.8fr repeat(3,1fr) }
+  .duty-row strong small { margin:0; display:block; font-size:11px }
+  .opinion { font-size:12px; padding:7px 0; gap:1px }
+  .moc-note { padding:12px 14px }
+  .opinion svg { display:none }
+  .moc-stage { font-size:11px }
+}

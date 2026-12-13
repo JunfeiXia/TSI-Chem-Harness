@@ -1,6 +1,8 @@
 # TSI Chem Harness
 
-面向有机合成与精细化工研发的 DeepSeek Harness 只读插件。`0.1.0-alpha.9` 默认提供八种工具，配置 ORD 摘要后共九种。
+面向有机合成与精细化工研发的 DeepSeek Harness 只读插件。`0.1.0-alpha.10` 默认提供九种工具，配置 ORD 摘要后共十种。
+
+- **[工程变更与独立复核](docs/change.md)** 指派[六个岗位](docs/review-scope.md)，逐项绑定档案版本与原件。补证后核对哪些意见能沿用，分别发放[独立盲卷](docs/independent.md)，处理分歧并登记关闭。工作台提供六个虚构场景，正式留痕仅由本机命令完成。
 
 - **[工程档案导入与版本对照](docs/intake.md)** 从 [Excel 模板](templates/template.xlsx)、[虚构样例](templates/example.xlsx)或 [JSON](src/providers/dossier-example.json)导入，核查多来源分领和合批。按版本比较原件、受影响工序、整线范围与未决事项。
 
@@ -27,6 +29,8 @@
 
 先看[换商前后 R1 → R2](http://127.0.0.1:4196/#versions/R1/R2)。T2 直接使用变更批次，T3 接收其产物。再比较 R2 → R3 的四份补证和 R3 → R4 的跨步超领。「对比两个文件」支持本机 Excel 与 JSON 混合预览。正式[留版与差异报告](docs/revisions.md)由本机命令生成。
 
+在[变更评审的补证场景](http://127.0.0.1:4196/#moc/supplement)点开设备 T1 和 T2 的意见，对照保留与重审的依据。切换「复核分歧」和「仲裁关闭」，观察独立复核与申请人登记如何影响变更状态。
+
 在「多步规划」选中路线 B，分别点击三个步骤查看论文出处。切换「假设外购酸」后对照步骤变化。需要接入实际公开记录时，按[本机索引说明](docs/planning.md)单独配置。
 
 进入[联动评审的换商案例](http://127.0.0.1:4196/#engineering/BA/B/expand/supplier/original)，查看 B1 的变更怎样影响 B2、B3，切换「供应商补证」后再「模拟换线」。在该页导出完整检查及原件。DSH 工具 `tsi_chem_review_engineering` 提供同一报告的简表。
@@ -42,6 +46,8 @@
 ```sh
 npm ci --offline --ignore-scripts --no-audit --no-fund
 npm run check
+npm run change -- demo ../moc-demo
+npm run change -- report ../moc-demo/trial/store E1 ../moc-demo/trial/status.html
 npm run dossier -- demo ../dossier-demo
 npm run dossier -- check templates/example.xlsx
 npm run lineage -- overdraw
@@ -74,6 +80,8 @@ $tgz = (Resolve-Path -LiteralPath $pkg).Path
 dsh plugin --profile tsi-sandbox add --offline --ignore-scripts $tgz
 dsh --profile tsi-sandbox --dump-config
 ```
+
+变更评审使用 `tsi_chem_review_change` 和 `{"scenario":"dispute"}`。模型仅能查看内置脚本演练摘要，无法读取用户意见、生成盲卷或关闭变更。
 
 档案对照使用 `tsi_chem_compare_revisions` 和 `{"from":"R1","to":"R2"}`。只可选择两个不同的内置版本 R1 至 R5。模型无法读取用户文件、检查本地版本库或追加版本。
 
