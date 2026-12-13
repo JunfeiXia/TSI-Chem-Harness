@@ -12,8 +12,8 @@ import { trialCases } from '../../src/providers/trial.mjs'
 
 const domains = ['process', 'equipment', 'material', 'quality', 'compliance']
 const states = ['REVIEWABLE', 'CONFLICT', 'NEEDS_REVIEW']
-const protocol = { version: '1.1.1', priorVersion: '1.0.0', comparison: 'P4.10 vs P4.9',
-  evaluationMode: 'automated', humanEvaluation: null, simulatedReview: null }
+const protocol = { version: '1.2.0', priorVersion: '1.1.1', comparison: 'P4.11 vs P4.10',
+  domainRecallAt3TolerancePp: 3, evaluationMode: 'automated', humanEvaluation: null, simulatedReview: null }
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
 const seal = body => ({ ...body, digest: fingerprint(body) })
 const encode = document => Buffer.from(JSON.stringify(document) + '\n')
@@ -46,9 +46,10 @@ function sourceDigest() {
     'src/providers/knowledge.mjs', ...['intake-file', 'ranking', 'assistant', 'knowledge', 'review-scope',
       'revisions', 'transfer', 'review', 'multilot', 'handoff', 'verification', 'change-control']
       .map(name => 'src/core/' + name + '.mjs')]
-  const policy = 'src/core/knowledge-policy.mjs'
   const source = file => new URL('../../' + file, import.meta.url)
-  if (existsSync(source(policy))) files.push(policy)
+  for (const policy of ['src/core/knowledge-policy.mjs', 'src/core/ranking-policy.mjs']) {
+    if (existsSync(source(policy))) files.push(policy)
+  }
   return fingerprint(files.map(file => [file, hash(readFileSync(source(file)))]))
 }
 
@@ -202,10 +203,12 @@ function measures(rows) {
   const baseline = metrics('baseline')
   const prior = metrics('prior')
   const ranked = metrics('ranked')
+  const deltaHitsAt3 = ranked.hitsAt3 - prior.hitsAt3
+  const deltaHitsAt1 = ranked.hitsAt1 - prior.hitsAt1
   return { cases, relevant, baseline, prior, ranked,
-    deltaRecallAt3: rate(ranked.hitsAt3 - prior.hitsAt3, relevant),
+    deltaRecallAt3: rate(deltaHitsAt3, relevant), deltaRecallAt3Pp: rate(100 * deltaHitsAt3, relevant),
     deltaFromBaselineAt3: rate(ranked.hitsAt3 - baseline.hitsAt3, relevant),
-    deltaHitsAt1: cases ? ranked.hitsAt1 - prior.hitsAt1 : null,
+    deltaHitsAt1: cases ? deltaHitsAt1 : null, deltaHitAt1: rate(deltaHitsAt1, cases),
     improved: count(r => r.deltaHitsAt3 > 0),
     tied: count(r => r.deltaHitsAt3 === 0),
     declined: count(r => r.deltaHitsAt3 < 0),
@@ -214,6 +217,37 @@ function measures(rows) {
     missedBlocks: sum(r => r.missedBlocks.length), extraBlocks: sum(r => r.extraBlocks.length),
     missedConflicts: count(r => r.expectedStatus === 'CONFLICT' && r.status !== 'CONFLICT'),
     falseClear: count(r => r.expectedStatus !== 'REVIEWABLE' && r.status === 'REVIEWABLE') }
+}
+
+// Compare integer counts on the same cases. In particular a change of
+// exactly -3 percentage points must not fail through floating-point error.
+export function rankingGates(total, groups) {
+  const gate = ok => ok ? 'PASS' : 'FAIL'
+  const domainRecallAt3 = {}
+  const domainRegressions = []
+  for (const domain of domains) {
+    const { cases, relevant, ranked, prior } = groups[domain]
+    if (!cases) {
+      domainRecallAt3[domain] = 'NOT_TESTED'
+      continue
+    }
+    const deltaHitsAt3 = ranked.hitsAt3 - prior.hitsAt3
+    const deltaHitsAt1 = ranked.hitsAt1 - prior.hitsAt1
+    domainRecallAt3[domain] = gate(100 * deltaHitsAt3 >= -protocol.domainRecallAt3TolerancePp * relevant)
+    if (deltaHitsAt3 < 0 || deltaHitsAt1 < 0) {
+      domainRegressions.push({ domain, cases, relevant, deltaHitsAt3, deltaRecallAt3Pp: 100 * deltaHitsAt3 / relevant,
+        deltaHitsAt1, deltaHitAt1Pp: 100 * deltaHitsAt1 / cases, recallAt3Gate: domainRecallAt3[domain] })
+    }
+  }
+  const process = groups.process
+  const overall = {
+    statusAndBlocks: gate(total.statusMismatches === 0 && total.blockMismatches === 0),
+    pooledRecallAt3: gate(total.ranked.hitsAt3 >= total.prior.hitsAt3),
+    overallHitAt1: gate(total.ranked.hitsAt1 >= total.prior.hitsAt1),
+    processHitAt1: process.cases ? gate(process.ranked.hitsAt1 >= process.prior.hitsAt1) : 'NOT_TESTED'
+  }
+  const status = gate(![...Object.values(overall), ...Object.values(domainRecallAt3)].includes('FAIL'))
+  return { status, gates: { ...overall, domainRecallAt3 }, domainRegressions }
 }
 
 // No labels path is opened until the current sources and all predictions
@@ -226,16 +260,10 @@ function score(run, predictionsFile, labelsFile, audit) {
   const rows = compare(predictions, checks, parseJson(labels, false).input)
   const total = measures(rows)
   const groups = Object.fromEntries(domains.map(domain => [domain, measures(rows.filter(r => r.domain === domain))]))
-  const gate = ok => ok ? 'PASS' : 'FAIL'
-  const gates = {
-    statusAndBlocks: gate(!total.statusMismatches && !total.blockMismatches),
-    pooledRecallAt3: gate(total.ranked.hitsAt3 >= total.prior.hitsAt3),
-    processHitAt1: groups.process.cases ? gate(groups.process.deltaHitsAt1 >= 0) : 'NOT_TESTED'
-  }
-  const status = gate(!Object.values(gates).includes('FAIL'))
+  const { status, gates, domainRegressions } = rankingGates(total, groups)
   const summary = seal({ contract: 'tsi.ranking-score/1', ...binding,
     predictionsDigest: hash(frozen), labelsDigest: hash(labels), status,
-    primary: 'pooled Recall@3', gates, total, domains: groups,
+    primary: 'pooled Recall@3', gates, domainRegressions, total, domains: groups,
     safety: { replayed: rows.length, exactCandidateSets: rows.length, exactPriorCandidateSets: rows.length,
       unchangedStatusAndBlocks: rows.length, unauthorizedApprovals: 0 } })
   if (!audit) return summary

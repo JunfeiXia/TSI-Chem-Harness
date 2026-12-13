@@ -52,6 +52,7 @@ function checkCitations(result, { before, after, change }) {
 test('all 126 public rankings preserve P4.8 lead order, original records, checks, blockers and citations', () => {
   const library = knowledgeCatalog()
   const baselines = []
+  const penalties = new Set()
   const different = []
   const ids = [...challengeIds(), ...trialIds()]
   assert.equal(ids.length, 126)
@@ -60,8 +61,18 @@ test('all 126 public rankings preserve P4.8 lead order, original records, checks
     const { before, after } = review
     const { digest, ...result } = rankEvidence(id)
     assert.equal(result.contract, 'tsi.ranking/1')
-    assert.equal(result.version, '1.1.1')
-    assert.equal(result.priorVersion, '1.0.0')
+    assert.equal(result.version, '1.2.0')
+    assert.equal(result.priorVersion, '1.1.1')
+    assert.equal(result.ranked[0].ref, result.prior[0])
+    for (const row of result.ranked) {
+      assert.ok(['process','equipment','material','quality','compliance'].includes(row.domain))
+      penalties.add(row.diversityPenalty)
+      if (row.kind !== 'removed' && row.direct.some(check => result.unresolved.includes(check))) {
+        assert.equal(row.diversityPenalty, 0)
+      }
+      if (row.diversityPenalty) assert.ok(row.reasons.some(reason =>
+        reason.includes(row.diversityPenalty === 58 ? '未决检查' : '同领域')))
+    }
     assert.deepEqual(result.prior.toSorted(), result.ranked.map(r => r.ref).sort())
     assert.ok(result.ranked.every(r => Number.isSafeInteger(r.linkScore)))
     assert.equal(result.caseId, id)
@@ -91,6 +102,7 @@ test('all 126 public rankings preserve P4.8 lead order, original records, checks
     if (fingerprint(pair.baseline) !== fingerprint(result.baseline)) different.push(id)
   }
   assert.equal(different.length, 15)
+  assert.deepEqual(penalties, new Set([0,18,58]))
   assert.ok(different.every(id => id.startsWith('K')))
   assert.equal(fingerprint(baselines), 'f038439592682829bb3c932e81f662b2c10f2243fd31e52c3f12566ed56fedb8')
 })

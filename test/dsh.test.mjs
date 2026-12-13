@@ -347,8 +347,8 @@ test('evidence ranking exposes five public leads and the full local report diges
     assert.deepEqual(result, {
       synthetic: true, authorized: false, caseId, status: report.status, blocks: report.blocks,
       unresolved: report.unresolved, digest, knowledgeDigest: catalog.digest,
-        top: report.ranked.slice(0, 5).map(({ ref, table, kind, score, linkScore, reasons, direct, cards }) =>
-          ({ ref, table, kind, score, linkScore, reasons, direct, cards }))
+        top: report.ranked.slice(0, 5).map(({ ref, table, kind, score, linkScore, domain, diversityPenalty, reasons, direct, cards }) =>
+          ({ ref, table, kind, score, linkScore, domain, diversityPenalty, reasons, direct, cards }))
     })
     assert.deepEqual(Object.keys(result).sort(), schema.required.toSorted())
     assert.equal(result.top.length, 5)

@@ -25,10 +25,11 @@ function kbReview(r) {
       <span role="rowheader">${esc(title)}</span><code role="cell">${value(a)}</code><code role="cell">${value(b)}</code></div>`
   }).join('')
   return `<div class="kb-detail">
-    <small>第 ${kb.index+1} 位 · P4.9 第 ${kbRanking().prior.indexOf(r.ref)+1} 位 · ${kbKinds[r.kind]}${right ? '' : '，仅供追溯上版'}</small>
+    <small>第 ${kb.index+1} 位 · P4.10 第 ${kbRanking().prior.indexOf(r.ref)+1} 位 · ${kbDomains[r.domain]} · ${kbKinds[r.kind]}${right ? '' : '，仅供追溯上版'}</small>
     <h2>${kbRef(r)}</h2>
     <ul class="kb-insight">${kbList(r.reasons)}</ul>
     ${r.linkScore ? `<small>变更关联调整　${r.linkScore > 0 ? '+' : ''}${r.linkScore} 分，同一原件只计一次</small>` : ''}
+    ${r.diversityPenalty ? `<p><small>跨领域排序调整　−${r.diversityPenalty} 分，保留原件和全部检查项</small></p>` : ''}
     <h3>关联审查卡</h3>
     <div class="kb-links">${r.cards.map(id => `<button data-act="kb/open:${id}">${esc(kbCards.get(id).title)} ${icon('next',13)}</button>`).join('') || '无直接匹配'}</div>
     <h3>档案字段对照</h3>
@@ -74,7 +75,7 @@ function kbResults() {
   kb.card = c.id
   return `<section class="panel"><div class="cap"><h2>审查卡</h2><small>${found.length} / ${knowledge.cards.length}</small></div>
     <div class="kb-scroll">${found.map(x => `<button data-act="kb/card:${x.id}" aria-pressed="${x === c}">
-      <span><small>${kbDomains[x.domain]} · ${x.id}</small>${esc(x.title)}</span>${icon('next',15)}</button>`).join('')}</div></section>
+      <span><small>${kbDomains[x.domain]} · ${x.id}${x.when ? ' · 专项' : ''}</small>${esc(x.title)}</span>${icon('next',15)}</button>`).join('')}</div></section>
     <section class="panel kb-detail">
       <small>${kbDomains[c.domain]} / ${c.id} · v${c.version}</small>
       <h2>${esc(c.title)}</h2><p>${esc(c.summary)}</p>
@@ -93,7 +94,7 @@ function kbResults() {
       <details><summary>规则来源与匹配条件</summary>
         <p>${esc(c.source)}</p><p>${esc(c.checks.join('、'))}</p><p>${esc(c.reasons.join('、'))}</p>
         ${kv('快照日期',knowledge.asOf)}${kv('适用范围','仅虚构档案 · ' + c.scope.contract)}
-        ${kv('替代版本',c.supersedes)}${kv('来源摘要',c.sourceDigest)}${kv('本版摘要',c.revisionDigest)}
+        ${kv('替代版本',c.supersedes ?? '首次发布')}${kv('来源摘要',c.sourceDigest)}${kv('本版摘要',c.revisionDigest)}
       </details>
     </section>`
 }
@@ -169,8 +170,8 @@ function knowledgeAction(action) {
       `<h3>阻断</h3><ul>${kbList(r.blocks)}</ul><h3>其他未决</h3><ul>${kbList(r.unresolved.filter(id => !r.blocks.includes(id)))}</ul>`)
     case 'compare': return show(kb.id + ' · 前三条原件',
       kv('P4.8 本地提示',r.baseline.slice(0,3).join('、') || '无') +
-      kv('P4.9 本地排序',r.prior.slice(0,3).join('、')) +
-      kv('P4.10 本地排序',knowledge.examples[kb.id].ranking.ranked.slice(0,3).map(x=>x.ref).join('、')) +
+      kv('P4.10 本地排序',r.prior.slice(0,3).join('、')) +
+      kv('P4.11 本地排序',knowledge.examples[kb.id].ranking.ranked.slice(0,3).map(x=>x.ref).join('、')) +
       (kb.response ? kv('当前辅助结果',r.ranked.slice(0,3).map(x=>x.ref).join('、')) : '') +
       kv('上版',r.beforeDigest) + kv('本版',r.afterDigest) + kv('知识库',r.knowledgeDigest))
     case 'export': {

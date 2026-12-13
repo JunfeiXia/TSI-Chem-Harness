@@ -1,0 +1,54 @@
+{
+  "contract": "tsi.stress/1",
+  "synthetic": true,
+  "authorized": false,
+  "passed": true,
+  "cases": 4096,
+  "unique": 4096,
+  "rankCalls": 12288,
+  "statuses": {
+    "REVIEWABLE": 6,
+    "NEEDS_REVIEW": 914,
+    "CONFLICT": 3176
+  },
+  "issues": {
+    "process": 2036,
+    "equipment": 3950,
+    "material": 3178,
+    "quality": 3056,
+    "compliance": 3951
+  },
+  "features": {
+    "unitConversion": 4096,
+    "splitDraw": 509,
+    "lotChange": 509,
+    "lineChange": 509,
+    "boundary": 2796,
+    "expired": 1346,
+    "withdrawn": 1341,
+    "missing": 1692,
+    "duplicateProof": 957
+  },
+  "multiDomain": 4043,
+  "multiBlock": 1830,
+  "candidates": 99832,
+  "blockers": 5983,
+  "replayDigest": "e9622f2db88d72debddba9353da5fcaf75c4bab4774fbe3f0c6048ded2e64822",
+  "elapsedMs": 45508.12,
+  "casesPerSecond": 90.006,
+  "firstRankMs": {
+    "p50": 3,
+    "p95": 5.228,
+    "p99": 6.383,
+    "max": 11.612
+  },
+  "caseMs": {
+    "p50": 10.639,
+    "p95": 14.84,
+    "p99": 17.035,
+    "max": 28.623
+  },
+  "maxRSSKiB": 207752,
+  "humanEvaluation": null,
+  "simulatedReview": null
+}

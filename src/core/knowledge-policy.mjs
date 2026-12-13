@@ -18,10 +18,11 @@ const rules = {
   'src/core/verification.mjs': 'b0e07ce1fe603686a2c5d29f230ca2a927843b8c5f288242b46a9d9908534131',
   'src/core/handoff.mjs': 'faa2893ead03363cd5e6b22c98fba45ed2d0c332e9d3907cf3c599e444161add'
 }
-const editions = {
+const previous = {
   '1.0.0': '3877b0617b0a44479feac24f0c8b8b6ff3961a99288cad84959f08135a3853d9',
   '1.1.0': '0b1e7b77d91efe16e008e7d985afb605d9e6c51d1e8c30b76c97f175446f4803'
 }
+const editions = { ...previous, '1.2.0': '15173caad1d141da93179217296a4dbe81fcbaa5cfdc2bbdf5c4cae5cd77c847' }
 
 function verifiedText(path, digest) {
   try {
@@ -75,13 +76,16 @@ function eligibility(card, scope) {
   return 'active'
 }
 
-export function catalogAt(asOf, scope) {
+export function catalogAt(asOf, scope, version = asOf < snapshot ? '1.1.0' : library.version) {
   if (!day(asOf)) throw new TypeError('Invalid knowledge date')
+  if (version !== '1.1.0' && version !== library.version) throw new TypeError('Invalid knowledge version')
   if (!intact) throw new TypeError('Invalid knowledge edition')
+  const published = version === '1.1.0' ? previous : editions
   const cards = []
   const excluded = []
   for (const entries of histories.values()) {
     for (const [i, card] of entries.entries()) {
+      if (!Object.hasOwn(published, card.version)) continue
       const successor = entries[i + 1]
       let state = revisionState(card, successor, asOf)
       if (state === 'active') state = eligibility(card, scope)
@@ -95,7 +99,7 @@ export function catalogAt(asOf, scope) {
         revisionDigest: fingerprint(card) })
     }
   }
-  const body = { contract: library.contract, version: library.version, asOf, scope,
-    synthetic: true, authorized: false, trust: 'synthetic_rule', sources, editions, cards, excluded }
+  const body = { contract: library.contract, version, asOf, scope,
+    synthetic: true, authorized: false, trust: 'synthetic_rule', sources, editions: published, cards, excluded }
   return structuredClone({ ...body, digest: fingerprint(body) })
 }

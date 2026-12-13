@@ -2,7 +2,8 @@
 'use strict'
 
 const byId = id => document.getElementById(id)
-const { version, catalog, reports, plans, diagrams, engineering, verification, revisions, batch, liveAssist, trial, knowledge } = JSON.parse(byId('data').textContent)
+const { version, catalog, reports, plans, diagrams, engineering, verification, revisions, batch,
+  liveAssist, trial, knowledge, strategySnapshot, stressSnapshot } = JSON.parse(byId('data').textContent)
 const token = document.querySelector('meta[name=tsi-token]').content
 const { targets } = catalog
 const nav = { routes: '路线比较', plan: '多步规划', engineering: '联动评审', verification: '档案核查',
@@ -352,7 +353,10 @@ async function match(event) {
 }
 function download() {
   if (state.page === 'knowledge') return knowledgeAction('export')
-  if (state.page === 'trial') return saveRevisionFile('TSI-automatic.json',JSON.stringify(trial,null,2),'application/json')
+  if (state.page === 'trial') {
+    const name = benchmarkView === 'local' ? 'automatic' : benchmarkView
+    return saveRevisionFile('TSI-' + name + '.json',JSON.stringify(benchmarks[benchmarkView],null,2),'application/json')
+  }
   if (state.page === 'batch') return batchAction('export')
   if (state.page === 'moc') return exportChange()
   if (state.page === 'versions') return downloadRevision()
@@ -399,6 +403,7 @@ async function act(action) {
     case 'moc': return changeAction(value)
     case 'batch': return batchAction(value)
     case 'kb': return knowledgeAction(value)
+    case 'bench': if (Object.hasOwn(benchmarks,value)) benchmarkView = value; break
     case 'case': if (Object.hasOwn(verification, value)) state.caseId = value; break
     case 'proof': return showVerificationProof(value)
     case 'evidence': return engineeringEvidence(value)

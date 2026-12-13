@@ -19,14 +19,15 @@ function settings(input, keys) {
 }
 
 function select(options, search = false) {
-  const keys = ['asOf', 'scope']
+  const keys = ['asOf', 'scope', 'version']
   if (search) keys.push('query', 'domain', 'limit')
-  const { asOf = snapshot, scope: target = scope, ...query } = settings(options, keys)
+  const { asOf = snapshot, scope: target = scope, version, ...query } = settings(options, keys)
   const { contract, kind } = settings(target, ['contract', 'kind'])
   if (contract !== scope.contract || !['synthetic', 'deidentified'].includes(kind)) {
     throw new TypeError('Invalid knowledge scope')
   }
-  const catalog = asOf === snapshot && kind === scope.kind ? library : catalogAt(asOf, { contract, kind })
+  const catalog = asOf === snapshot && kind === scope.kind && (version === undefined || version === library.version)
+    ? library : catalogAt(asOf, { contract, kind }, version)
   return { catalog, query }
 }
 
@@ -98,5 +99,9 @@ export function knowledgeFor(finding, options) {
   if (!check || (check === 'compliance.scope' && check !== id)) return []
   const domain = Object.getOwnPropertyDescriptor(finding, 'domain')
   if (domain && domain.value !== check.split('.')[0]) return []
-  return structuredClone(catalog.cards.filter(c => c.checks.includes(check) && c.reasons.includes(reason)))
+  // Keep the general reference first. A follow-up requires the exact
+  // reason/status pair from a complete finding, never a keyword inference.
+  const status = Object.getOwnPropertyDescriptor(finding, 'status')?.value
+  return structuredClone(catalog.cards.filter(c => c.checks.includes(check) && c.reasons.includes(reason) &&
+    (!c.when || c.when[reason] === status)))
 }

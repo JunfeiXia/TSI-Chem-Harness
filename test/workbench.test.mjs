@@ -25,6 +25,15 @@ test('the standalone document is self-contained and independent of a server inst
   assert.equal(buildPage(), html)
   const data = JSON.parse(html.match(/id="data">([\s\S]*?)<\/script>/)[1])
   assert.deepEqual(data.trial, autoBenchmark())
+  assert.equal(data.strategySnapshot.requests, 18)
+  assert.equal(data.strategySnapshot.allModel, 5)
+  assert.equal(data.stressSnapshot.rankCalls, 12288)
+  assert.equal(data.stressSnapshot.passed, true)
+  for (const summary of [data.strategySnapshot, data.stressSnapshot]) {
+    assert.equal(summary.humanEvaluation, null)
+    assert.equal(summary.simulatedReview, null)
+    assert.equal(summary.authorized, false)
+  }
   assert.equal(data.batch.card.simulatedReview, null)
   assert.ok(data.batch.card.rows.every(row => row.dual === null))
   assert.doesNotMatch(html, /TSI-trial-control|trial-wins">|等待独立答卷/)

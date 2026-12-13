@@ -1,10 +1,12 @@
 # TSI Chem Harness
 
-面向有机合成与精细化工研发的 DeepSeek Harness 只读插件。`0.1.0-alpha.14` 默认提供十二种工具，配置 ORD 摘要后共十三种。
+面向有机合成与精细化工研发的 DeepSeek Harness 只读插件。`0.1.0-alpha.15` 默认提供十二种工具，配置 ORD 摘要后共十三种。
+
+- **[多领域证据排序](docs/multidomain.md)** 在 150 对新编未公开虚构档案上，前三条关键原件覆盖从 264/329 到 274/329。[压力测试](docs/stress.md)覆盖 4,096 组组合变更。[DeepSeek 三策略对照](docs/strategies.md)仅使用公开练习，合并后未超过本地排序。默认离线，人工和模拟评审均留空。
 
 - **[自动评测与关联排序](docs/automatic.md)** 通过 `npm run benchmark` 比较同一批公开原件的两版排序。查看首条、前三条和前五条的覆盖情况，按工厂、路线和设备体系分析差异。人工和模拟评审指标留空。
 
-- **[证据排序与独立验证](docs/ranking.md)** 用 `npm run rank -- K055` 查看建议先读的原件、变更依据和全部阻断项。[五领域知识库](docs/knowledge.md)提供 26 张审查卡。可用[离线评测工具](docs/ranking-eval.md)单独封存预测、复算并量化关键原件覆盖。
+- **[证据排序与独立验证](docs/ranking.md)** 用 `npm run rank -- K055` 查看建议先读的原件、变更依据和全部阻断项。[五领域知识库](docs/knowledge.md)提供 41 张审查卡。可用[离线评测工具](docs/ranking-eval.md)单独封存预测、复算并量化关键原件覆盖。
 
 - **[历史独立试评工具](docs/trial.md)** 保留旧版命令与档案供单独使用。自动评测直接读取[公开虚构案例](docs/trial-cases.md)，无须表单、人员或回收结果。
 

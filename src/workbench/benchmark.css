@@ -1,5 +1,13 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 .bench .trial-heading select { margin-left:auto }
+.bench-arms { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; margin-bottom:18px }
+.bench-body { padding:14px 22px 18px; overflow-wrap:anywhere }
+.bench-body p { padding-top:9px; line-height:1.8 }
+.bench .seg button { white-space:nowrap }
+@media (max-width:850px) {
+  .bench-arms { grid-template-columns:1fr }
+  .bench .seg button { padding-inline:7px }
+}
 .bench .trial-layout { grid-template-columns:minmax(0,4fr) minmax(0,5fr) }
 .bench-chart { padding:20px 24px 5px }
 .bench-chart h3 { font-size:14px }

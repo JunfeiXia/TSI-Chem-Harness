@@ -1,0 +1,114 @@
+{
+  "contract": "tsi.strategy-summary/1",
+  "synthetic": true,
+  "authorized": false,
+  "humanEvaluation": null,
+  "simulatedReview": null,
+  "planDigest": "ff4340d5781768c01a4fb21c24b4ec8d705c90a1b627196fe0d83131a99bb78c",
+  "comparisonDigest": "d6efeaa4bc583fd1eef218bb8b02fb5ba31a9e3a59e9bb91d4f5c43badb68b9e",
+  "cases": 6,
+  "requests": 18,
+  "allModel": 5,
+  "arms": {
+    "standard": {
+      "model": 6,
+      "fallback": 0,
+      "changed": 0,
+      "commonModel": {
+        "cases": 5,
+        "relevant": 14,
+        "rawHits": 7,
+        "fusedHits": 13
+      },
+      "includingFallback": {
+        "cases": 6,
+        "relevant": 17,
+        "before": {
+          "first": 6,
+          "hits": 15,
+          "five": 16,
+          "recallAt3": 0.8823529411764706
+        },
+        "after": {
+          "first": 6,
+          "hits": 15,
+          "five": 16,
+          "recallAt3": 0.8823529411764706
+        },
+        "deltaRecallAt3": 0,
+        "improved": 0,
+        "tied": 6,
+        "declined": 0,
+        "exact": 6,
+        "missedBlocks": 0
+      }
+    },
+    "cause": {
+      "model": 6,
+      "fallback": 0,
+      "changed": 0,
+      "commonModel": {
+        "cases": 5,
+        "relevant": 14,
+        "rawHits": 6,
+        "fusedHits": 13
+      },
+      "includingFallback": {
+        "cases": 6,
+        "relevant": 17,
+        "before": {
+          "first": 6,
+          "hits": 15,
+          "five": 16,
+          "recallAt3": 0.8823529411764706
+        },
+        "after": {
+          "first": 6,
+          "hits": 15,
+          "five": 16,
+          "recallAt3": 0.8823529411764706
+        },
+        "deltaRecallAt3": 0,
+        "improved": 0,
+        "tied": 6,
+        "declined": 0,
+        "exact": 6,
+        "missedBlocks": 0
+      }
+    },
+    "coverage": {
+      "model": 5,
+      "fallback": 1,
+      "changed": 1,
+      "commonModel": {
+        "cases": 5,
+        "relevant": 14,
+        "rawHits": 8,
+        "fusedHits": 13
+      },
+      "includingFallback": {
+        "cases": 6,
+        "relevant": 17,
+        "before": {
+          "first": 6,
+          "hits": 15,
+          "five": 16,
+          "recallAt3": 0.8823529411764706
+        },
+        "after": {
+          "first": 6,
+          "hits": 15,
+          "five": 16,
+          "recallAt3": 0.8823529411764706
+        },
+        "deltaRecallAt3": 0,
+        "improved": 0,
+        "tied": 6,
+        "declined": 0,
+        "exact": 6,
+        "missedBlocks": 0
+      }
+    }
+  },
+  "digest": "243f5cf00cc7e6481d095eff06f97f13bdab51e92ac0e001bddc220da386fe9c"
+}

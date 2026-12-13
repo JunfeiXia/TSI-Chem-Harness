@@ -10,6 +10,8 @@ import { demoInput, revisionIds } from '../dossier.mjs'
 import { changeDemo, changeScenarios } from '../change.mjs'
 import { batchData } from './batch-data.mjs'
 import { knowledgeData } from './knowledge-data.mjs'
+import strategySnapshot from '../providers/strategy-snapshot.json' with { type: 'json' }
+import stressSnapshot from '../providers/stress-snapshot.json' with { type: 'json' }
 import { searchCards } from '../core/knowledge.mjs'
 import { autoBenchmark } from '../core/auto-benchmark.mjs'
 import { reviewDossier } from '../intake.mjs'
@@ -117,6 +119,7 @@ export function buildPage(token = '', index = loadPrecedents(), enableAssist = f
   trial ??= autoBenchmark()
   knowledge ??= knowledgeData()
   const data = JSON.stringify({ version: pkg.version, catalog, reports, plans, diagrams, engineering, trial, knowledge,
+    strategySnapshot, stressSnapshot,
     verification, revisions, batch, liveAssist: Boolean(token && enableAssist) }).replaceAll('<', '\\u003c')
   const page = `<title>TSI Chem · 化学研发工作台</title>
 <link rel="icon" href="data:,">

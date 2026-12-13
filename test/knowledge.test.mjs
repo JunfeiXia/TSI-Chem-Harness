@@ -29,13 +29,16 @@ test('each project reference is traceable to an intake table and an existing rul
   const { cards } = catalog
   const groups = Map.groupBy(cards, c => c.domain)
   assert.deepEqual(new Set(groups.keys()), new Set(Object.values(domains)))
-  for (const group of groups.values()) assert.ok(group.length >= 5)
+  for (const group of groups.values()) {
+    assert.ok(group.length >= 8)
+    assert.equal(group.filter(c => c.when).length, 3)
+  }
   assert.equal(new Set(ids(cards)).size, cards.length)
   assert.equal(new Set(cards.map(c => c.title)).size, cards.length)
   const titles = new Map(schema.sheets.map(s => [s.key, s.title]))
   const pairs = new Set()
   for (const card of cards) {
-    assert.equal(card.version, catalog.version)
+    assert.equal(card.version, card.when ? catalog.version : '1.1.0')
     assert.equal(card.status, 'reference')
     assert.equal(card.synthetic, true)
     assert.equal(card.authorized, false)
@@ -55,6 +58,17 @@ test('each project reference is traceable to an intake table and an existing rul
       const id = check === 'compliance.scope' ? check : check + '.ABCD12345678'
       for (const reason of card.reasons) {
         const pair = check + ':' + reason
+        if (card.when) {
+          assert.ok(pairs.has(pair))
+          const status = card.when[reason]
+          assert.ok(['BLOCK', 'UNKNOWN', 'CONDITIONAL'].includes(status))
+          const base = ids(knowledgeFor({ id, reason }))
+          assert.equal(base.length, 1)
+          assert.deepEqual(ids(knowledgeFor({ id, reason, status })), [...base, card.id])
+          assert.deepEqual(ids(knowledgeFor({ id, reason, status: 'PASS' })), base)
+          assert.deepEqual(ids(knowledgeFor({ id, reason, status }, { version: '1.1.0' })), base)
+          continue
+        }
         assert.ok(!pairs.has(pair), pair)
         pairs.add(pair)
         assert.deepEqual(ids(knowledgeFor({ id, reason })), [card.id])
@@ -77,11 +91,11 @@ test('catalog, search and finding lookups never expose library state', () => {
   assert.deepEqual(knowledgeFor(record), [original.cards[0]])
 })
 
-test('the fixed snapshot verifies the complete source set, field paths and both publication digests', () => {
+test('the fixed snapshot verifies the complete source set, field paths and all publication digests', () => {
   const catalog = knowledgeCatalog()
   assert.equal(catalog.asOf, '2026-12-13')
   assert.deepEqual(catalog, knowledgeCatalog({ asOf: '2026-12-13' }))
-  assert.equal(catalog.version, '1.1.0')
+  assert.equal(catalog.version, '1.2.0')
   assert.equal(catalog.trust, 'synthetic_rule')
   assert.deepEqual(catalog.scope, { contract: schema.contract, kind: 'synthetic' })
   assert.deepEqual(catalog.sources.map(s => s.path), ['src/providers/intake.json', 'src/intake.mjs',
@@ -92,7 +106,7 @@ test('the fixed snapshot verifies the complete source set, field paths and both 
     assert.equal(verified, true)
   }
   const editions = Map.groupBy(reviewLibrary().revisions, r => r.version)
-  assert.equal(editions.size, 2)
+  assert.equal(editions.size, 3)
   for (const [version, revisions] of editions) assert.equal(catalog.editions[version], fingerprint(revisions))
   const fields = new Set(schema.sheets.flatMap(s => s.columns.map(c => s.key + '.' + c.key)))
   const previous = knowledgeCatalog({ asOf: '2026-12-12' })
@@ -107,13 +121,42 @@ test('the fixed snapshot verifies the complete source set, field paths and both 
     assert.ok(card.fields.length > 0 && new Set(card.fields).size === card.fields.length)
     for (const field of card.fields) assert.ok(fields.has(field) && card.tables.includes(field.split('.')[0]))
     const old = previous.cards.find(c => c.id === card.id)
+    if (card.when) {
+      assert.equal(old, undefined)
+      assert.equal(card.supersedes, null)
+      assert.equal(card.validFrom, '2026-12-13')
+      assert.deepEqual(Object.keys(card.when), card.reasons)
+      continue
+    }
     assert.equal(card.supersedes, old.version)
     assert.notEqual(card.revisionDigest, old.revisionDigest)
     assert.deepEqual(card.steps.slice(0, -1), old.steps)
   }
   assert.equal(new Set(catalog.cards.map(c => c.steps.at(-1))).size, catalog.cards.length)
-  assert.deepEqual(ids(searchKnowledge({ query: 'uses.method' })), ['QA-02', 'QA-04'])
-  assert.deepEqual(ids(searchKnowledge({ query: 'inspections.until' })), ['EQ-05'])
+  assert.deepEqual(ids(searchKnowledge({ query: 'uses.method' })), ['QA-02', 'QA-04', 'QA-07'])
+  assert.deepEqual(ids(searchKnowledge({ query: 'inspections.until' })), ['EQ-05', 'COMP-08'])
+})
+
+test('P4.10 remains exactly reproducible and no new card is backdated', () => {
+  const old = knowledgeCatalog({ version: '1.1.0' })
+  const current = knowledgeCatalog({ version: '1.2.0' })
+  assert.equal(old.digest, '48b1af8e650e379c09de81d52ae52b597da74c21ce85d3eca1e53d7ce63d0337')
+  assert.equal(knowledgeCatalog({ asOf: '2026-12-12' }).digest,
+    'd6f7db6e3670b4e72e5be9b2138877d1c0896ba9f05769c5e81faa8dcc0fa1c7')
+  assert.deepEqual(old.cards, current.cards.slice(0, 26))
+  assert.deepEqual(old.excluded, current.excluded)
+  assert.deepEqual(searchKnowledge({ version: '1.1.0', limit: 50 }), old.cards)
+  const before = knowledgeCatalog({ version: '1.2.0', asOf: '2026-12-12' })
+  assert.equal(before.cards.length, 26)
+  const future = before.excluded.filter(c => c.version === '1.2.0')
+  assert.equal(future.length, 15)
+  assert.ok(future.every(c => c.state === 'not_yet_effective'))
+  for (const card of current.cards.slice(26)) {
+    assert.deepEqual(searchKnowledge({ query: card.id, version: '1.1.0' }), [])
+    assert.deepEqual(searchKnowledge({ query: card.id, asOf: '2026-12-12', version: '1.2.0' }), [])
+  }
+  assert.equal(current.cards.reduce((n, c) => n + c.fields.length, 0), 311)
+  assert.equal(new Set(current.cards.flatMap(c => c.fields)).size, 73)
 })
 
 test('inclusive expiry and supersession govern listing, search and finding citations together', () => {
@@ -126,10 +169,10 @@ test('inclusive expiry and supersession govern listing, search and finding citat
     assert.ok(!digests.has(digest))
     digests.add(digest)
     assert.equal(catalog.asOf, asOf)
-    assert.equal(catalog.cards.length, version ? 26 : 0)
-    assert.equal(catalog.cards.length + catalog.excluded.length, 52)
+    assert.equal(catalog.cards.length, version === '1.1.0' ? 41 : version ? 26 : 0)
+    assert.equal(catalog.cards.length + catalog.excluded.length, asOf < '2026-12-13' ? 52 : 67)
     assert.equal(new Set(ids(catalog.cards)).size, catalog.cards.length)
-    assert.ok(catalog.cards.every(c => c.version === version))
+    assert.ok(catalog.cards.every(c => c.version === (c.when ? '1.2.0' : version)))
     const expected = catalog.cards.filter(c => c.id === 'EQ-05')
     assert.deepEqual(knowledgeFor(check, { asOf }), expected)
     assert.deepEqual(searchKnowledge({ asOf, query: 'EQ-05' }), expected)
@@ -158,6 +201,38 @@ test('withdrawal starts on the specified day without reviving a superseded card'
   }
 })
 
+test('specification changes propagate along the using branch while withdrawal checks stay attached to their own records', () => {
+  const lookup = mutate => {
+    const input = structuredClone(example)
+    mutate(input.tables)
+    const report = reviewDossier(input)
+    const before = structuredClone(report)
+    const links = Object.fromEntries(report.findings.filter(f => f.status !== 'PASS').map(f =>
+      [f.id, ids(knowledgeFor(f))]))
+    assert.deepEqual(report, before)
+    return links
+  }
+  assert.deepEqual(lookup(t => { t.sources[1].spec = 'Q8' }), {
+    'supply.qualification.X2': ['MAT-03', 'MAT-06'],
+    'equipment.fit.T2': ['EQ-01', 'EQ-07'],
+    'equipment.fit.T3': ['EQ-01', 'EQ-07'],
+    'compliance.scope': ['COMP-01', 'COMP-06']
+  })
+  assert.deepEqual(lookup(t => { t.sources[2].state = 'withdrawn' }), {
+    'supply.source.X3': ['MAT-01', 'MAT-07'],
+    'impurity.N2': ['QA-01'], 'impurity.N7': ['QA-01'], 'balance.allocation.B3': ['PROC-04']
+  })
+  assert.deepEqual(lookup(t => { t.inspections[0].state = 'withdrawn' }),
+    { 'equipment.inspection.T1': ['EQ-06', 'EQ-09'] })
+  assert.deepEqual(lookup(t => { t.compliance[0].state = 'withdrawn' }),
+    { 'compliance.scope': ['COMP-05', 'COMP-07'] })
+  assert.deepEqual(lookup(t => { t.uses[0].method = 'M2' }), { 'impurity.N1': ['QA-04', 'QA-07'] })
+  const extended = lookup(t => { t.scope[0].end = '2027-01-01' })
+  assert.deepEqual(extended['compliance.scope'], ['COMP-02', 'COMP-08'])
+  assert.deepEqual(extended['supply.qualification.X1'], ['MAT-04'])
+  assert.deepEqual(extended['equipment.inspection.T1'], ['EQ-05'])
+})
+
 test('an unreadable or changed bundled source disables even otherwise active references', async t => {
   const read = fs.readFileSync
   const path = new URL('../src/core/verification.mjs', import.meta.url).href
@@ -178,7 +253,7 @@ test('an unreadable or changed bundled source disables even otherwise active ref
       else {
         assert.deepEqual(catalog.cards, [])
         assert.equal(catalog.sources.filter(s => !s.verified).length, 1)
-        assert.equal(catalog.excluded.filter(r => r.state === 'invalid_source').length, 26)
+        assert.equal(catalog.excluded.filter(r => r.state === 'invalid_source').length, 41)
         assert.equal(catalog.excluded.filter(r => r.state === 'superseded').length, 26)
         assert.doesNotMatch(JSON.stringify(catalog), /private diagnostics/)
       }
@@ -194,7 +269,7 @@ test('synthetic rules cannot serve deidentified records or accept policy overrid
   const check = finding('balance.step.T1', 'balanced')
   const catalog = knowledgeCatalog({ scope })
   assert.deepEqual(catalog.cards, [])
-  assert.equal(catalog.excluded.filter(r => r.state === 'out_of_scope').length, 26)
+  assert.equal(catalog.excluded.filter(r => r.state === 'out_of_scope').length, 41)
   assert.deepEqual(searchKnowledge({ query: 'PROC-01', scope }), [])
   assert.deepEqual(knowledgeFor(check, { scope }), [])
   assert.deepEqual(knowledgeFor({ ...check, synthetic: false }), [])
@@ -203,6 +278,7 @@ test('synthetic rules cannot serve deidentified records or accept policy overrid
   for (const options of [null, { asOf: '2026-02-29' }, { asOf: '2026-12-13T00:00:00Z' }, { asOf: new Date(0) },
     { scope: { ...scope, kind: 'actual' } }, { scope: { ...scope, contract: 'unknown' } },
     { scope: { ...scope, path: 'secret' } }, { scope: new Proxy(scope, { ownKeys: trap }) },
+    { version: '1.0.0' }, { version: '1.2' }, { version: null }, { version: ['1.1.0'] },
     { sourceVerified: true }, { trust: 'regulatory' }, { includeExpired: true }, { cards: [] },
     Object.defineProperty({}, 'asOf', { get: trap, enumerable: true })]) {
     assert.throws(() => knowledgeCatalog(options), TypeError)
@@ -284,23 +360,32 @@ test('the same reason leads to a check-specific review, including current vetoes
 test('replay all public T and K target findings, including passes, without using answer keys', () => {
   const pairs = new Set()
   const cited = new Set()
-  let count = 0
+  let count = 0, followups = 0
   const fixtures = [...trialCases(), ...challengeCases()]
   assert.equal(fixtures.length, 126)
   for (const { after } of fixtures) {
     const report = reviewDossier(after)
     for (const item of report.findings) {
       const cards = knowledgeFor(item)
-      assert.equal(cards.length, 1, item.id + ' ' + item.reason)
-      assert.equal(cards[0].domain, domains[item.domain])
-      cited.add(cards[0].id)
+      assert.ok([1, 2].includes(cards.length), item.id + ' ' + item.reason)
+      assert.equal(cards[0].version, '1.1.0')
+      if (cards.length === 2) {
+        assert.equal(cards[1].when[item.reason], item.status)
+        followups++
+      }
+      for (const card of cards) {
+        assert.equal(card.domain, domains[item.domain])
+        cited.add(card.id)
+      }
       pairs.add(item.id.replace(/\.[A-Z]+\d+$/, '') + ':' + item.reason)
       count++
     }
   }
   assert.equal(count, 3611)
   assert.equal(pairs.size, 45)
-  assert.equal(cited.size, 24)
+  assert.equal(cited.size, 38)
+  assert.equal(followups, 94)
+  assert.deepEqual(ids(knowledgeCatalog().cards).filter(id => !cited.has(id)), ['PROC-02', 'PROC-05', 'PROC-07'])
 })
 
 test('public E1 mutations cover zero mass, unverified steps and missing evidence beyond the fixed exercises', () => {
@@ -318,6 +403,6 @@ test('public E1 mutations cover zero mass, unverified steps and missing evidence
     mutate(input.tables)
     const item = reviewDossier(input).findings.find(f => f.id === id)
     assert.equal(item.reason, reason)
-    assert.deepEqual(ids(knowledgeFor(item)), [card])
+    assert.deepEqual(ids(knowledgeFor(item)), reason === 'unverified_allocation' ? [card, 'PROC-07'] : [card])
   }
 })

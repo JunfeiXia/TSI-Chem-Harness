@@ -22,8 +22,8 @@ test('public benchmark counts originals, not ballots, and leaves unobserved data
   assert.equal(report.authorized,false)
   assert.equal(report.total.cases,54)
   assert.equal(report.total.relevant,154)
-  assert.equal(report.total.before.hits,127)
-  assert.equal(report.total.after.hits,134)
+  assert.equal(report.total.before.hits,134)
+  assert.equal(report.total.after.hits,137)
   assert.equal(report.total.missedBlocks,0)
   assert.equal(report.total.exact,54)
   for (const group of Object.values(report.groups)) {

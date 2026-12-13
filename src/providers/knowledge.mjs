@@ -516,6 +516,236 @@ const detail = {
   ]
 }
 
+// These are follow-up questions, not additional verdicts. Each combination
+// refers to one existing finding and to actual intake fields on its evidence.
+const followups = [
+  {
+    id: 'PROC-06', domain: 'process', title: '分流超领时分清重复记账与新增领用',
+    summary: '按领用原件号拆分已核小计，找出跨工序共同占用同一批次的记录。',
+    applies: '已核实领用合计超过来料或中间批可用量。',
+    check: 'balance.allocation', when: { overdrawn_lot: 'BLOCK' },
+    fields: 'sources.lot sources.amount sources.unit steps.lot steps.amount steps.unit steps.state uses.ref uses.step uses.lot uses.amount uses.unit',
+    steps: [
+      '按批号从来料或产出取一次可用量，按领用编号逐笔记录去向和原始单位。',
+      '将已核实领用按接收工序分组。对同一步内数额相同的两笔，查两张原件是否确实对应独立领用。',
+      '比较各组小计之和与可用量。另列可疑的重复记录，未经核实不从账面扣除。'
+    ],
+    pitfall: '相同批号、相同数额仍可能是分次领用，直接去重会消掉真实超领。',
+    limits: '无法仅靠账面相似度认定重复或更正库存。',
+    source: 'src/core/verification.mjs#allocation', keywords: ['重复领用', '分流超领', 'duplicate draw']
+  },
+  {
+    id: 'PROC-07', domain: 'process', title: '接收工序撤回后的批次重核',
+    summary: '区分已核实领用、待核领用和可用量，避免把待核部分当成余量。',
+    applies: '来源已核实、已知小计未超量，但尚有接收工序未核实。',
+    check: 'balance.allocation', when: { unverified_allocation: 'UNKNOWN' },
+    fields: 'sources.lot steps.ref steps.lot steps.state steps.reviewer uses.step uses.lot uses.amount',
+    steps: [
+      '从同批领用单反查每个接收工序的状态与复核人。',
+      '分别列出撤回、待核、否决及缺少复核人的工序。将对应领用留在待核栏。',
+      '比对已核小计与可用量，逐项记录尚不能确定的去向。补充依据后重核全批。'
+    ],
+    pitfall: '撤回工序复核不代表领用单已作废。',
+    limits: '已核小计单独超量时优先核对超领冲突。',
+    source: 'src/core/verification.mjs#allocation', keywords: ['撤回领用', '未核分配', 'unverified draw']
+  },
+  {
+    id: 'PROC-08', domain: 'process', title: '合批收支不平时逐路回查',
+    summary: '分别核对合批输入和各来源批次分配，保留两套差额。',
+    applies: '工序已核实但收支不等，尤其是多个中间批合入同一步。',
+    check: 'balance.step', when: { unbalanced_step: 'BLOCK' },
+    fields: 'steps.ref steps.amount steps.residue steps.unit uses.ref uses.lot uses.step uses.amount uses.unit',
+    steps: [
+      '按接收工序筛出全部领用单，再按输入批号分组，检查有无漏列或错列。',
+      '把每组的领用小计带回对应批次的分配项，区分跨步超领与本步差额。',
+      '列出调整过的领用、产出和余料字段，记录是否仅一侧变化。'
+    ],
+    pitfall: '输入批次各自分配完毕，也可能存在本步产出或余料错账。',
+    limits: '只提出待查账目，不推断未登记的物流去向。',
+    source: 'src/core/verification.mjs#reconcile', keywords: ['合批差额', '合流', 'merge discrepancy']
+  },
+  {
+    id: 'EQ-07', domain: 'equipment', title: '定位上游变更传到哪份设备能力证明',
+    summary: '从失配工序沿实际领用向前追溯，识别换料、换机与工艺版本变化。',
+    applies: '有本步能力记录却没有设备及工序范围同时匹配的记录。',
+    check: 'equipment.fit', when: { scope_changed: 'UNKNOWN' },
+    fields: 'scope.process scope.line sources.spec sources.supplier sources.lot steps.asset steps.seq steps.lot uses.lot uses.step equipment.asset equipment.scopeKey',
+    steps: [
+      '先对照设备号和证明摘要，区分设备号变化、摘要缺失或摘要不同。',
+      '若设备相同，按输入批号追到各自的来源规格与上游工序，标记最先出现变化的分支。',
+      '在该分支的合流处重查能力范围，单列仍有效的检验记录和待核的整线依据。'
+    ],
+    pitfall: '只对照工序本身会漏掉上游换规格引起的摘要变化。',
+    limits: '摘要本身无法反推出变化字段，须对照两版原件。',
+    source: 'src/core/multilot.mjs#lotScopes', keywords: ['能力范围传播', '换规格', 'upstream change']
+  },
+  {
+    id: 'EQ-08', domain: 'equipment', title: '区分能力下限、上限和端点接触',
+    summary: '用同一单位的两组边界标明覆盖缺口位于需求的哪一侧。',
+    applies: '本步需求与能力部分重叠或完全错开。',
+    check: 'equipment.fit', when: { partial_volume: 'CONDITIONAL', disjoint_volume: 'BLOCK' },
+    fields: 'steps.min steps.max steps.volumeUnit equipment.min equipment.max equipment.volumeUnit',
+    steps: [
+      '保留原单位，把两组上下限分别换算为整数毫升，先检查区间方向。',
+      '取两个下限中的较大值、两个上限中的较小值。前者更大为无交集，相等为单点相交。',
+      '有交集时分别记录低于能力下限和高于能力上限的需求段，核对是否同时缺两端。'
+    ],
+    pitfall: '能力区间位于需求区间内部时，两端都可能缺覆盖。',
+    limits: '不推导实际可用工况，也不以多份证明拼接能力。',
+    source: 'src/core/verification.mjs#fit', keywords: ['能力下限', '端点接触', 'volume boundary']
+  },
+  {
+    id: 'EQ-09', domain: 'equipment', title: '查检验撤回是否影响共用设备的其他工序',
+    summary: '按工序拆开同一设备的检验原件，核对未复核的具体原因。',
+    applies: '本步唯一适用检验未通过复核归属检查，需区分撤回、待核与缺复核人。',
+    check: 'equipment.inspection', when: { unverified_record: 'UNKNOWN' },
+    fields: 'scope.site scope.line steps.ref steps.asset inspections.step inspections.asset inspections.state inspections.reviewer',
+    steps: [
+      '从检验记录定位设备及工序，核实状态是否确为 withdrawn。',
+      '列出使用同一设备的其他工序，为每步分别查找本步检验单。',
+      '逐步记录有效性及缺口，另查本步能力记录，区分检验撤回和能力失配。'
+    ],
+    pitfall: '不能把一张检验单的撤回扩展到同设备所有工序。',
+    limits: '仅按记录归属核对，不判断设备实物状态。',
+    source: 'src/core/multilot.mjs#reviewLots', keywords: ['共用设备', '检验撤回', 'shared asset']
+  },
+  {
+    id: 'MAT-06', domain: 'material', title: '原料规格换版后的资质与下游范围',
+    summary: '先定位供方、批号、规格哪个字段失配，再按领用链查关联工序。',
+    applies: '已有指向来料行的资质，但三项身份无法同时匹配。',
+    check: 'supply.qualification', when: { scope_changed: 'UNKNOWN' },
+    fields: 'sources.ref sources.spec sources.supplier sources.lot supply.source supply.spec supply.supplier supply.lot',
+    steps: [
+      '按来料编号关联资质，逐份并排抄录供应商、批号、规格，不跨凭据拼接。',
+      '若仅规格不同，查本版规格依据和对应批次的资质，保留原规格记录。',
+      '另外列出直接领用和后续合批工序，分别核对能力证明与整线范围变化。'
+    ],
+    pitfall: '相同供方和批号不能消除规格编号差异。',
+    limits: '不判断两个规格是否技术等价。',
+    source: 'src/core/multilot.mjs#reviewLots', keywords: ['原料规格', '规格变更', 'spec revision']
+  },
+  {
+    id: 'MAT-07', domain: 'material', title: '来料撤回后分开核对数量和质量依据',
+    summary: '同一来源状态同时影响可用量可信性和质量交接依据。',
+    applies: '来料记录未有效复核，需定位是否撤回或缺复核归属。',
+    check: 'supply.source', when: { unverified_record: 'UNKNOWN' },
+    fields: 'sources.ref sources.lot sources.amount sources.state sources.reviewer sources.method sources.low sources.high',
+    steps: [
+      '核对来料状态和复核人，明确记录是撤回、待核还是复核人缺失。',
+      '按批号追查对应分配项，记录哪些账面数值尚不能作为可信可用量。',
+      '逐笔列出引用该批的杂质交接项，并另查供应资质是否独立满足。'
+    ],
+    pitfall: '资质仍有效不能恢复一份撤回来料记录的测量依据。',
+    limits: '未复核与明确否决应分别处理。',
+    source: 'src/core/multilot.mjs#reviewLots', keywords: ['来料撤回', '来源可信', 'withdrawn source']
+  },
+  {
+    id: 'MAT-08', domain: 'material', title: '供应资质续期交界日的多份候选',
+    summary: '分别判断新旧凭据与申请是否相交，核对同日交接及撤回记录。',
+    applies: '同一来料身份下出现多份适用候选，尚未选定唯一依据。',
+    check: 'supply.qualification', when: { ambiguous_records: 'UNKNOWN' },
+    fields: 'scope.start scope.end sources.ref supply.source supply.from supply.until supply.state supply.reviewer',
+    steps: [
+      '保留同批同规格的候选原件及各自的起止日期。',
+      '检查旧件止日与新件起日是否落入申请，按闭区间计入交界日。',
+      '记录是否有已撤回但日期相交的候选。保留歧义，另查可归属的适用否决。'
+    ],
+    pitfall: '上传较晚的资质不会自动取代日期相交的旧件。',
+    limits: '不推定续期法律效力或真实供应资格。',
+    source: 'src/core/verification.mjs#scoped', keywords: ['资质续期', '交界日', 'renewal overlap']
+  },
+  {
+    id: 'QA-06', domain: 'quality', title: '实测缺失与接收要求缺失的影响范围',
+    summary: '同一来源缺实测可能影响多笔领用，单笔缺接收限度只需追查对应位置。',
+    applies: '可信的来源和接收工序之间缺少实测或接收字段组。',
+    check: 'impurity', when: { missing_assay_or_limits: 'UNKNOWN' },
+    fields: 'sources.lot sources.analyte sources.low steps.lot steps.analyte steps.low uses.lot uses.analyte uses.low',
+    steps: [
+      '先定位批次对应的来料或中间产出，检查实测字段组是否整组空白。',
+      '逐笔比对同批领用的接收字段组，区分共同缺口与单笔缺口。',
+      '按来源原件和领用原件分别列出待补依据，保留仍可独立核对的其他位置。'
+    ],
+    pitfall: '接收限度相同并不代表各位置都已填写。',
+    limits: '部分字段空白会在导入阶段被拒绝，本项处理整组缺失。',
+    source: 'src/core/verification.mjs#handoff', keywords: ['缺实测', '接收要求缺失', 'missing limits']
+  },
+  {
+    id: 'QA-07', domain: 'quality', title: '方法变更后复查被先后顺序遮住的差异',
+    summary: '方法冲突可能先于杂质标识和区间差异返回，需分栏记录。',
+    applies: '同批领用与实测方法编号不同。',
+    check: 'impurity', when: { different_method: 'BLOCK' },
+    fields: 'sources.method sources.analyte steps.method steps.analyte uses.method uses.analyte uses.lot',
+    steps: [
+      '并列两侧方法编号，先保留当前方法冲突。',
+      '另查两侧杂质标识，若也不一致，单列待核点并保留原件号。',
+      '待身份和方法依据齐备后重新核对区间，记录新检查结果与旧原因。'
+    ],
+    pitfall: '只返回一个原因不能证明其他字段都相符。',
+    limits: '不为当前检查添加未经重算的第二个判定。',
+    source: 'src/core/handoff.mjs#compareHandoff', keywords: ['方法变更', '多重差异', 'method precedence']
+  },
+  {
+    id: 'QA-08', domain: 'quality', title: '同批分给不同接收位置时逐笔判读',
+    summary: '复用同批实测，保留每张领用单各自的接收边界和比较结果。',
+    applies: '同方法的实测区间与某笔接收范围部分重叠或完全分离。',
+    check: 'impurity', when: { partial_coverage: 'CONDITIONAL', disjoint: 'BLOCK' },
+    fields: 'sources.low sources.high steps.low steps.high uses.ref uses.lot uses.step uses.low uses.high',
+    steps: [
+      '按同一批号找全部接收位置，分别核实各自方法和杂质标识。',
+      '每笔记录实测与要求的交集，标明无交集、仅端点接触或部分越界。',
+      '逐笔列出检查编号，保留同批在其他接收位置可能得到的不同结论。'
+    ],
+    pitfall: '不能取多张领用单中最宽的一组限度覆盖所有接收位置。',
+    limits: '单项交接结论不代表整批最终质量。',
+    source: 'src/core/handoff.mjs#compareHandoff', keywords: ['同批多处接收', '分支限度', 'receiver limits']
+  },
+  {
+    id: 'COMP-06', domain: 'compliance', title: '未领用的新来源也要核对整线范围',
+    summary: '整线纳入全部来源，单步只沿实际领用关系计算范围。',
+    applies: '整线摘要失配，尤其是来源清单变化但单步能力仍覆盖的情形。',
+    check: 'compliance.scope', when: { scope_changed: 'UNKNOWN' },
+    fields: 'scope.process scope.line sources.ref sources.spec sources.lot sources.amount uses.lot steps.ref compliance.scopeKey',
+    steps: [
+      '先核实凭据是否有摘要，区分缺摘要与已填但不一致。',
+      '对比两版来源清单，把尚无领用单的新增来料单列，另查其资质和分配。',
+      '对照未变化的工序摘要与整线摘要，记录哪些新增来源没有传到具体工序。'
+    ],
+    pitfall: '所有设备能力仍匹配也不能推出整线范围不变。',
+    limits: '摘要不匹配只提示需追查的范围，不单独证明变更原因。',
+    source: 'src/core/multilot.mjs#lotScopes', keywords: ['新增来源', '未领用来料', 'unused source']
+  },
+  {
+    id: 'COMP-07', domain: 'compliance', title: '整线凭据撤回与否决的归属核对',
+    summary: '区分撤回、无复核人和待核，保留各自缺少的证据。',
+    applies: '唯一适用的整线凭据未通过有效复核检查。',
+    check: 'compliance.scope', when: { unverified_record: 'UNKNOWN' },
+    fields: 'scope.start scope.end compliance.scopeKey compliance.state compliance.reviewer compliance.from compliance.until',
+    steps: [
+      '先确定该凭据与本次整线范围和申请期间相符。',
+      '明确状态为撤回、待核还是缺少复核人。若写有否决但无复核人，单列归属缺口。',
+      '查有无其他同范围原件，保留既有未核实状态，避免用已撤回记录证明覆盖。'
+    ],
+    pitfall: '缺少归属的否决不能直接认定为已核实的否决。',
+    limits: '只解释项目复核状态，不提供外部裁决。',
+    source: 'src/core/verification.mjs#scoped', keywords: ['合规撤回', '整线撤回', 'withdrawal attribution']
+  },
+  {
+    id: 'COMP-08', domain: 'compliance', title: '申请日期调整后的跨域时段复查',
+    summary: '用同一申请起止日分别复核整线、设备检验及供应资质。',
+    applies: '整线凭据与申请期间完全错开或只覆盖部分时段。',
+    check: 'compliance.scope', when: { outside_or_missing_window: 'UNKNOWN', incomplete_window: 'CONDITIONAL' },
+    fields: 'scope.start scope.end compliance.from compliance.until inspections.from inspections.until supply.from supply.until',
+    steps: [
+      '并列两版申请日期，标明新增的首尾日期段。',
+      '按各自的范围条件选出整线、各工序检验和逐批资质候选，分别核对交集。',
+      '分栏记录各自未覆盖的日期和原件编号，保留仍完整覆盖的凭据。'
+    ],
+    pitfall: '申请日期变化不一定改变整线摘要，也不意味着三类证明同时失效。',
+    limits: '设备能力记录没有上述日期字段，不套用检验时段规则。',
+    source: 'src/core/verification.mjs#scoped', keywords: ['跨域时段', '申请延期', 'window change']
+  }
+]
+
 // Dates are part of the fictional exercise calendar, not a release history
 // or a validity claim about an external standard.
 export function reviewLibrary() {
@@ -535,5 +765,15 @@ export function reviewLibrary() {
       )
     }
   }
-  return { contract: 'tsi.knowledge/1', version, revisions: revisions.map(r => structuredClone(r)) }
+  for (const { fields: paths, check, when, ...entry } of followups) {
+    const fields = paths.split(' ')
+    const tables = [...new Set(fields.map(k => k.split('.')[0]))]
+    revisions.push({
+      ...entry, version: '1.2.0', status: 'reference', synthetic: true, authorized: false, trust: 'synthetic_rule',
+      scope: { contract: 'tsi.intake/1', kind: 'synthetic' }, validFrom: '2026-12-13', validUntil: '2027-12-12',
+      withdrawnOn: null, supersedes: null, fields, tables, originals: tables.map(table => titles.get(table)),
+      checks: [check], reasons: Object.keys(when), when
+    })
+  }
+  return { contract: 'tsi.knowledge/1', version: '1.2.0', revisions: revisions.map(r => structuredClone(r)) }
 }

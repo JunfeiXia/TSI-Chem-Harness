@@ -1,6 +1,6 @@
 {
   "name": "tsi-chem-harness",
-  "version": "0.1.0-alpha.14",
+  "version": "0.1.0-alpha.15",
   "description": "Read-only DeepSeek Harness plugin for evidence and process handoff review",
   "license": "Apache-2.0",
   "type": "module",
@@ -28,6 +28,8 @@
     "knowledge": "node src/knowledge-cli.mjs",
     "ranking-eval": "node tools/evaluation/ranking.mjs",
     "benchmark": "node src/benchmark-cli.mjs",
+    "strategies": "node src/strategies-cli.mjs",
+    "stress": "node tools/evaluation/stress.mjs",
     "assist": "node src/assist-cli.mjs",
     "dialogue": "node tools/evaluation/dialogue.mjs",
     "test": "node --test",

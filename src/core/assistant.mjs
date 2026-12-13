@@ -260,6 +260,15 @@ function expandSlots(answer, packet) {
   return { caseId, authorized, gaps, actions }
 }
 
+function messagesFor(packet, protocol) {
+  const instruction = protocol === 'legacy' ? legacyInstruction : compactInstruction(packet)
+  return [{ role: 'system', content: instruction }, { role: 'user', content: JSON.stringify(packet) }]
+}
+
+export function assistMessages(caseId) {
+  return messagesFor(prepare(caseId).packet, 'compact')
+}
+
 async function request(caseId, mode, ask, protocol = 'compact') {
   if (!['compact', 'legacy'].includes(protocol)) throw new TypeError('Unknown assist protocol')
   const context = prepare(caseId)
@@ -267,9 +276,7 @@ async function request(caseId, mode, ask, protocol = 'compact') {
   if (!ask) return fallback('no_api_key')
   let response
   try {
-    const instruction = protocol === 'legacy' ? legacyInstruction : compactInstruction(context.packet)
-    response = await ask([{ role: 'system', content: instruction },
-      { role: 'user', content: JSON.stringify(context.packet) }])
+    response = await ask(messagesFor(context.packet, protocol))
   } catch {
     return fallback('unavailable')
   }
@@ -297,7 +304,7 @@ export async function runHostedAssist(caseId, ask, protocol = 'compact') {
   return request(caseId, 'hosted', ask, protocol)
 }
 
-async function completeChat(messages) {
+export async function completeChat(messages) {
   const response = await fetch('https://api.deepseek.com/chat/completions', {
     method: 'POST', redirect: 'error', signal: AbortSignal.timeout(45000),
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + process.env.DEEPSEEK_API_KEY },
