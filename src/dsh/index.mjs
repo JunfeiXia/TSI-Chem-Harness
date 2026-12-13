@@ -6,6 +6,7 @@ import { closeSync, constants, fstatSync, lstatSync, openSync, readSync } from '
 import { isAbsolute } from 'node:path'
 import { types } from 'node:util'
 import { projectDemo } from '../project.mjs'
+import { labBrief, labCaseIds } from '../lab.mjs'
 import { changeScenarios, changeSummary } from '../change.mjs'
 import { challengeIds } from '../batch.mjs'
 import { assistChange } from '../core/assistant.mjs'
@@ -546,6 +547,52 @@ function registerProject(ctx) {
   })
 }
 
+// The only selectable inputs are published fictional examples. The host
+// receives a brief, never sample tables, raw sources or a project path.
+function registerLab(ctx) {
+  const choices = { caseId: labCaseIds }
+  const string = { type: 'string' }
+  const strings = { type: 'array', items: string }
+  const integer = { type: 'integer' }
+  const blank = { type: 'null' }
+  const decimal = { oneOf: [string, blank] }
+  ctx.tools.register({
+    name: 'tsi_chem_lab_handoff',
+    description: 'Compare independent lab batches from a public fictional route. LAB1 has exclusions, LAB2 has matched analyses and LAB3 has insufficient comparable batches. Read-only R&D handoff, never pilot approval.',
+    parameters: closed(enumProperties(choices)),
+    output: {
+      schema: closed({
+        contract: { type: 'string', const: 'tsi.lab-brief/1' }, ...enumProperties(choices),
+        synthetic: { type: 'boolean', const: true }, authorized: { type: 'boolean', const: false },
+        humanEvaluation: blank, simulatedReview: blank,
+        projectId: string, requestId: string, route: string, routeVersion: integer, digest: string,
+        target: closed({
+          step: string, metric: string, method: string, methodVersion: integer, basis: string, unit: string,
+        }),
+        comparison: closed({
+          status: { type: 'string', enum: ['COMPARABLE', 'INSUFFICIENT'] },
+          count: integer, min: decimal, max: decimal, mean: decimal,
+        }),
+        batches: { type: 'array', items: closed({
+          id: string, outcome: { type: 'string', enum: ['observed', 'failed', 'inconclusive'] },
+          value: decimal, reasons: strings, sources: strings,
+        }) },
+        handoff: closed({
+          status: { type: 'string', enum: ['GAPS', 'COMPILED'] },
+          outputStep: string, material: string, pending: strings,
+        }),
+      }),
+      render(_args, value) { return [{ type: 'text', text: JSON.stringify(value) }] },
+    },
+    async execute(args, exec) {
+      exec.signal.throwIfAborted()
+      const selected = parseRouteArgs(args, choices, 'caseId')
+      if (!selected) throw new TypeError('Expected one public lab case.')
+      return labBrief(selected.caseId)
+    },
+  })
+}
+
 export function apply(ctx) {
   registerDemo(ctx, 'tsi_chem_review_demo',
     'Review one built-in synthetic chemistry dossier. Read-only demo, never an operational approval. No user data or paths accepted.',
@@ -567,5 +614,6 @@ export function apply(ctx) {
   registerAssist(ctx)
   registerEvidence(ctx)
   registerProject(ctx)
+  registerLab(ctx)
   registerSummary(ctx, process.env.TSI_ORD_SUMMARY)
 }

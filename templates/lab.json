@@ -1,0 +1,229 @@
+{
+  "contract": "tsi.project/2",
+  "synthetic": true,
+  "project": { "id": "PJ3", "name": "晴川材料路线比对", "owner": "O3", "product": "M5", "purpose": "汇总小试证据与分析缺口", "state": "active" },
+  "request": {
+    "id": "RQ1",
+    "stage": "lab",
+    "operator": "O3",
+    "contractor": null,
+    "asOf": "2026-11-18",
+    "spec": "Q3",
+    "scale": { "amount": "25", "unit": "g" },
+    "route": "R1",
+    "routeVersion": 1,
+    "process": "P1",
+    "processVersion": 1,
+    "site": "S3",
+    "line": "L1",
+    "start": "2026-11-01",
+    "end": "2026-11-18",
+    "dossier": null
+  },
+  "sources": [
+    {
+      "id": "SR6",
+      "version": 1,
+      "kind": "literature",
+      "locator": "模拟文献 · 图一",
+      "content": "分支产品可用合流后的同一指标作比较。",
+      "uses": [
+        "design"
+      ],
+      "from": "2026-01-01",
+      "until": "2026-12-31",
+      "withdrawnOn": null
+    },
+    {
+      "id": "SR1",
+      "version": 1,
+      "kind": "experiment",
+      "locator": "虚构小试簿 · 第1页",
+      "content": "两份样品，第一份重复进样。",
+      "uses": [
+        "results"
+      ],
+      "from": "2026-01-01",
+      "until": "2026-12-31",
+      "withdrawnOn": null
+    },
+    {
+      "id": "SR2",
+      "version": 1,
+      "kind": "experiment",
+      "locator": "虚构小试簿 · 第2页",
+      "content": "独立对照批。",
+      "uses": [
+        "results"
+      ],
+      "from": "2026-01-01",
+      "until": "2026-12-31",
+      "withdrawnOn": null
+    },
+    {
+      "id": "SR3",
+      "version": 1,
+      "kind": "experiment",
+      "locator": "虚构小试簿 · 第3页",
+      "content": "样品状态异常，记录失败。",
+      "uses": [
+        "results"
+      ],
+      "from": "2026-01-01",
+      "until": "2026-12-31",
+      "withdrawnOn": null
+    },
+    {
+      "id": "SR4",
+      "version": 1,
+      "kind": "experiment",
+      "locator": "虚构小试簿 · 第4页",
+      "content": "方法版本不同，需核对差异。",
+      "uses": [
+        "results"
+      ],
+      "from": "2026-01-01",
+      "until": "2026-12-31",
+      "withdrawnOn": null
+    },
+    {
+      "id": "SR5",
+      "version": 1,
+      "kind": "experiment",
+      "locator": "虚构小试簿 · 第5页",
+      "content": "第三批的独立复试，另编批号。",
+      "uses": [
+        "results"
+      ],
+      "from": "2026-01-01",
+      "until": "2026-12-31",
+      "withdrawnOn": null
+    }
+  ],
+  "activities": [
+    {
+      "id": "AC6",
+      "phase": "design",
+      "on": "2026-10-30",
+      "step": "T4",
+      "batch": null,
+      "outcome": "hypothesis",
+      "note": "需核实汇合工序的批间差异",
+      "sources": ["SR6"]
+    },
+    {
+      "id": "AC1",
+      "phase": "results",
+      "on": "2026-11-03",
+      "step": null,
+      "batch": "LB1",
+      "outcome": "observed",
+      "note": "两份样品，第一份重复进样",
+      "sources": ["SR1"]
+    },
+    {
+      "id": "AC2",
+      "phase": "results",
+      "on": "2026-11-06",
+      "step": null,
+      "batch": "LB2",
+      "outcome": "observed",
+      "note": "独立对照批",
+      "sources": ["SR2"]
+    },
+    {
+      "id": "AC3",
+      "phase": "results",
+      "on": "2026-11-09",
+      "step": null,
+      "batch": "LB3",
+      "outcome": "failed",
+      "note": "样品状态异常，记录失败",
+      "sources": ["SR3"]
+    },
+    {
+      "id": "AC4",
+      "phase": "results",
+      "on": "2026-11-12",
+      "step": null,
+      "batch": "LB4",
+      "outcome": "observed",
+      "note": "方法版本不同，需核对差异",
+      "sources": ["SR4"]
+    },
+    {
+      "id": "AC5",
+      "phase": "results",
+      "on": "2026-11-15",
+      "step": null,
+      "batch": "LB5",
+      "outcome": "observed",
+      "note": "第三批的独立复试，另编批号",
+      "sources": ["SR5"]
+    }
+  ],
+  "lab": {
+    "steps": [
+      {
+        "id": "T1",
+        "operation": "reaction",
+        "output": "M2",
+        "inputs": [
+          { "port": "I1", "material": "M1", "from": null }
+        ]
+      },
+      {
+        "id": "T2",
+        "operation": "isolation",
+        "output": "M3",
+        "inputs": [
+          { "port": "I1", "material": "M2", "from": "T1" }
+        ]
+      },
+      {
+        "id": "T3",
+        "operation": "purification",
+        "output": "M4",
+        "inputs": [
+          { "port": "I1", "material": "M2", "from": "T1" }
+        ]
+      },
+      {
+        "id": "T4",
+        "operation": "blending",
+        "output": "M5",
+        "inputs": [
+          { "port": "I1", "material": "M3", "from": "T2" },
+          { "port": "I2", "material": "M4", "from": "T3" }
+        ]
+      }
+    ],
+    "target": { "step": "T4", "metric": "assay", "method": "M1", "methodVersion": 1, "basis": "mass", "unit": "%" },
+    "batches": [
+      { "id": "LB1", "activity": "AC1", "startedOn": "2026-11-02", "repeatOf": null },
+      { "id": "LB2", "activity": "AC2", "startedOn": "2026-11-05", "repeatOf": null },
+      { "id": "LB3", "activity": "AC3", "startedOn": "2026-11-08", "repeatOf": null },
+      { "id": "LB4", "activity": "AC4", "startedOn": "2026-11-11", "repeatOf": null },
+      { "id": "LB5", "activity": "AC5", "startedOn": "2026-11-14", "repeatOf": "LB3" }
+    ],
+    "samples": [
+      { "id": "S1", "batch": "LB1", "step": "T4", "on": "2026-11-03" },
+      { "id": "S6", "batch": "LB1", "step": "T4", "on": "2026-11-03" },
+      { "id": "S7", "batch": "LB1", "step": "T2", "on": "2026-11-03" },
+      { "id": "S2", "batch": "LB2", "step": "T4", "on": "2026-11-06" },
+      { "id": "S3", "batch": "LB3", "step": "T4", "on": "2026-11-09" },
+      { "id": "S4", "batch": "LB4", "step": "T4", "on": "2026-11-12" },
+      { "id": "S5", "batch": "LB5", "step": "T4", "on": "2026-11-15" }
+    ],
+    "measurements": [
+      { "id": "Z1", "sample": "S1", "on": "2026-11-03", "metric": "assay", "method": "M1", "methodVersion": 1, "basis": "mass", "unit": "%", "value": "94", "source": "SR1" },
+      { "id": "Z2", "sample": "S1", "on": "2026-11-03", "metric": "assay", "method": "M1", "methodVersion": 1, "basis": "mass", "unit": "%", "value": "96", "source": "SR1" },
+      { "id": "Z3", "sample": "S6", "on": "2026-11-03", "metric": "assay", "method": "M1", "methodVersion": 1, "basis": "mass", "unit": "%", "value": "97", "source": "SR1" },
+      { "id": "Z4", "sample": "S7", "on": "2026-11-03", "metric": "assay", "method": "M1", "methodVersion": 1, "basis": "mass", "unit": "%", "value": "89", "source": "SR1" },
+      { "id": "Z5", "sample": "S2", "on": "2026-11-06", "metric": "assay", "method": "M1", "methodVersion": 1, "basis": "mass", "unit": "%", "value": "91", "source": "SR2" },
+      { "id": "Z6", "sample": "S3", "on": "2026-11-09", "metric": "assay", "method": "M1", "methodVersion": 1, "basis": "mass", "unit": "%", "value": "65", "source": "SR3" },
+      { "id": "Z7", "sample": "S4", "on": "2026-11-12", "metric": "assay", "method": "M1", "methodVersion": 2, "basis": "mass", "unit": "%", "value": "94.1", "source": "SR4" },
+      { "id": "Z8", "sample": "S5", "on": "2026-11-15", "metric": "assay", "method": "M1", "methodVersion": 1, "basis": "mass", "unit": "%", "value": "98", "source": "SR5" }
+    ]
+  }
+}

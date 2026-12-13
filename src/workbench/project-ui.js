@@ -9,7 +9,7 @@ const projectSelection = { local: null, current: null, base: null, error: '', pe
 
 // Only inspect the view envelope and fields needed for local display. The CLI
 // verifies original records and hashes. This reader has no project store access.
-function isProjectView(view) {
+function projectValidators() {
   const text = v => typeof v === 'string' && v.length > 0 && v.length <= 256 &&
     !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(v)
   const id = v => text(v) && /^[A-Z]{1,4}[0-9]{1,8}$/.test(v)
@@ -38,13 +38,20 @@ function isProjectView(view) {
     id, version: positive, kind: choice(projectKinds), locator: text, digest: hash,
     uses: list(choice(projectPhases), 3), from: text, until: text, withdrawnOn: optional(text)
   })
+  const project = shape({ id, name: text, owner: id, product: id, purpose: text, state: choice(projectStates) })
+  const gaps = list(shape({ activity: id, source: id, reason: choice(projectReasons) }), 256 * 128 * 3)
+  return { text, id, hash, positive, optional, choice, list, shape, flags, request, activity, source, project, gaps }
+}
+
+function isProjectView(view) {
+  const { text, hash, positive, optional, list, shape, flags, request, activity, source, project, gaps } = projectValidators()
   const snapshot = shape({
     contract: v => v === 'tsi.project-summary/1', ...flags, version: positive, hash, parent: optional(hash),
     digest: hash, recordedAt: text, engine: text, policy: text, request: optional(request),
-    project: shape({ id, name: text, owner: id, product: id, purpose: text, state: choice(projectStates) }),
+    project,
     activities: list(activity, 256), sources: list(source, 128), changes: list(text, 1024),
     dossierStatus: v => v === null || ['REVIEWABLE', 'NEEDS_REVIEW', 'CONFLICT'].includes(v),
-    gaps: list(shape({ activity: id, source: id, reason: choice(projectReasons) }), 256 * 128 * 3)
+    gaps
   })
   if (!shape({ contract: v => v === 'tsi.project-view/1', ...flags, snapshots: list(snapshot, 1000) })(view)) return false
   return view.snapshots.length > 0 && view.snapshots.every((s, i, all) => {
@@ -145,6 +152,14 @@ function projectDiff(before, after) {
     if (key === '档案摘要') row('档案哈希前缀', a[key]?.slice(0, 10), b[key]?.slice(0, 10))
     else row(key, a[key], b[key])
   }
+  const lab = [before, after].some(s => s.policy === 'synthetic-project/2')
+  if (lab && after.version === before.version + 1) {
+    const sections = { lab: '小试记录', 'lab.steps': '路线工序', 'lab.target': '比较口径',
+      'lab.batches': '小试批次', 'lab.samples': '样品', 'lab.measurements': '分析记录' }
+    for (const key of after.changes) {
+      if (Object.hasOwn(sections, key)) row(sections[key], 'V' + before.version, 'V' + after.version + ' 有变化')
+    }
+  }
   for (const [key, label] of [['activities', '活动'], ['sources', '来源']]) {
     const left = new Map(before[key].map(item => [item.id, item]))
     const right = new Map(after[key].map(item => [item.id, item]))
@@ -161,8 +176,9 @@ function projectDiff(before, after) {
   const old = issues(before), current = issues(after)
   for (const g of old) if (!current.has(g)) row('来源问题', g, null)
   for (const g of current) if (!old.has(g)) row('来源问题', null, g)
-  if (!changes.length) return hint('项目、请求、活动和来源相同。')
-  return `<div class="pj-diff">${changes.join('')}</div>` +
+  if (!changes.length && !lab) return hint('项目、请求、活动和来源相同。')
+  const more = lab ? hint(`摘要不含小试明细。核对两版请运行 <code>npm run project -- diff STORE ${esc(after.projectId)} ${before.version} ${after.version}</code>`) : ''
+  return `<div class="pj-diff">${changes.join('')}</div>` + more +
     (count > changes.length ? hint(`仅展示前 ${changes.length} 项，共 ${count} 项变化。请导出视图查看完整记录。`) : '')
 }
 
@@ -176,10 +192,14 @@ function projectActivities(s) {
   }).join('') || hint('本版没有研发活动。')
 }
 
+function projectGapLimit(gaps) {
+  return gaps.length > 40 ? hint('仅显示前 40 条来源缺口，导出的 JSON 保留全部记录。') : ''
+}
+
 function projectSources(s) {
   const gaps = new Map(s.sources.map(src => [src.id, []]))
-  for (const g of s.gaps) gaps.get(g.source).push(g.activity + ' · ' + projectReasons[g.reason])
-  return s.sources.map(src => `<article class="pj-entry">
+  for (const g of s.gaps.slice(0, 40)) gaps.get(g.source).push(g.activity + ' · ' + projectReasons[g.reason])
+  return projectGapLimit(s.gaps) + s.sources.map(src => `<article class="pj-entry">
     <div class="row"><b>${esc(src.id)} · v${src.version}</b><small>${projectKinds[src.kind]}</small>
     ${src.withdrawnOn ? `<small class="bad">撤回日 ${esc(src.withdrawnOn)}</small>` : ''}</div>
     <p>${esc(src.locator)}</p><small>${src.uses.map(u => projectPhases[u]).join('、')} · ${esc(src.from)} 至 ${esc(src.until)}</small>
@@ -211,6 +231,7 @@ function projectPanel() {
     <p class="hint">主体 ${esc(p.owner)}　产品 ${esc(p.product)}　用途 ${esc(p.purpose)}</p></div>
     <div class="pj-upload"><div class="row">
       ${local ? '<button class="link" data-act="project/reset">清除并返回示例</button>' : ''}
+      <button class="search" data-act="page/lab">${icon('lineage', 15)}小试比较与交接</button>
       <button class="search" data-act="project/open">${icon('project', 15)}打开项目视图</button>
       <input hidden id="project-file" type="file" accept=".json,application/json"></div>
       <small>CLI 导出的 JSON · 仅在本页读取，离页清除</small></div></div>
@@ -222,6 +243,10 @@ function projectPanel() {
       <h2>${r ? projectStages[r.stage] + '请求' : '项目管理'}</h2></div>
       <div class="row">${r?.dossier ? `<span>档案 ${esc(fields.档案)}</span>${badge(s.dossierStatus)}` : '<small>无关联档案</small>'}</div>
     </div>${details}
+    ${s.policy === 'synthetic-project/2' && r?.stage === 'lab' ? `<div class="pj-audit">
+      <p>用项目库路径替换 STORE，运行下方命令，再从「小试比较与交接」打开生成的 JSON。</p>
+      <code>npm run project -- handoff STORE ${esc(p.id)} ${s.version} handoff.json</code>
+    </div>` : ''}
     <details class="pj-audit"><summary>版本记录与摘要 · ${esc(s.recordedAt)}</summary>
       ${kv('执行版本', s.engine)}${kv('规则', s.policy)}${kv('快照摘要', s.digest)}${kv('本版哈希', s.hash)}
       ${kv('父版哈希', s.parent ?? '首版')}${r?.dossier ? kv('档案版本哈希', r.dossier.hash) : ''}

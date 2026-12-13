@@ -1,54 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
+import { normalizeLab } from './lab-model.mjs'
 import { types } from 'node:util'
+import { fields, list, positive, requireValue } from './project-fields.mjs'
 import { day, token } from './review.mjs'
 import { journal } from './revisions.mjs'
 
-export const projectPolicy = 'synthetic-project/1'
+export const projectPolicy = input => input.lab ? 'synthetic-project/2' : 'synthetic-project/1'
 const { validId, validHash } = journal
 const stages = ['route', 'lab', 'pilot', 'industrial', 'transfer', 'change']
 const kinds = ['literature', 'experiment', 'equipment', 'material', 'quality', 'compliance', 'process']
 const outcomes = { design: ['hypothesis'], plan: ['planned'], results: ['observed', 'failed', 'inconclusive'] }
 const phases = Object.keys(outcomes)
-const positive = n => Number.isSafeInteger(n) && n >= 1 && n <= 99999999
 const text = (s, max = 256) => token(s) && s.length <= max && s.isWellFormed() &&
   !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(s)
 const maybe = (v, check) => v === null || check(v)
-
-function requireValue(ok, message) {
-  if (!ok) throw new TypeError(message)
-}
-
-// Canonical key order, no getters, implicit fields, prototypes or sparse lists.
-function fields(value, shape) {
-  const keys = shape.split(' ')
-  const message = '项目字段缺失或与模板不符'
-  requireValue(value && !types.isProxy(value) && [Object.prototype, null].includes(Object.getPrototypeOf(value)) &&
-    Reflect.ownKeys(value).length === keys.length, message)
-  return Object.fromEntries(keys.map(k => {
-    const item = Object.getOwnPropertyDescriptor(value, k)
-    requireValue(item?.enumerable && item.value !== undefined, message)
-    return [k, item.value]
-  }))
-}
-
-function list(items, max, convert) {
-  const message = '项目列表格式或长度不符'
-  requireValue(!types.isProxy(items) && Array.isArray(items) && items.length <= max &&
-    Reflect.ownKeys(items).length === items.length + 1, message)
-  const ids = new Set()
-  return Array.from({ length: items.length }, (_, i) => {
-    const desc = Object.getOwnPropertyDescriptor(items, String(i))
-    requireValue(desc?.enumerable && desc.value !== undefined, message)
-    const entry = convert(desc.value)
-    const key = entry.id ?? entry
-    requireValue(!ids.has(key), '项目列表存在重复编号或用途')
-    ids.add(key)
-    return entry
-  }).sort((a, b) => {
-    const x = a.id ?? a, y = b.id ?? b
-    return (x > y) - (x < y)
-  })
-}
 
 function request(value) {
   const r = fields(value, 'id stage operator contractor asOf spec scale route routeVersion process processVersion site line start end dossier')
@@ -96,8 +61,10 @@ function activity(value, r) {
 }
 
 export function normalizeProject(value) {
-  const input = fields(value, 'contract synthetic project request sources activities')
-  requireValue(input.contract === 'tsi.project/1' && input.synthetic === true, '仅支持虚构项目')
+  const names = 'contract synthetic project request sources activities'
+  const hasLab = value && !types.isProxy(value) && Object.hasOwn(value, 'lab')
+  const input = fields(value, hasLab ? names + ' lab' : names)
+  requireValue(input.contract === (hasLab ? 'tsi.project/2' : 'tsi.project/1') && input.synthetic === true, '仅支持虚构项目')
   const p = fields(input.project, 'id name owner product purpose state')
   requireValue([p.id, p.owner, p.product].every(validId) && text(p.name) && text(p.purpose) &&
     ['active', 'paused', 'archived'].includes(p.state), '项目身份、用途或状态无效')
@@ -108,19 +75,20 @@ export function normalizeProject(value) {
   }
   input.sources = list(input.sources, input.request ? 128 : 0, source)
   input.activities = list(input.activities, input.request ? 256 : 0, a => activity(a, input.request))
+  if (hasLab) input.lab = normalizeLab(input)
   return input
 }
 
 // Evaluate rights at the requested reference date. This is not a forecast of
 // coverage during the pilot window or a substitute for the dossier findings.
-export function projectGaps({ request: r, activities, sources }, revision) {
+export function projectGaps({ request: r, activities, sources, lab }, revision) {
   const scope = revision?.report.tables.scope[0]
   if (r?.dossier) {
     requireValue(revision?.synthetic === true && revision.dossierId === r.dossier.id &&
       revision.version === r.dossier.version && revision.hash === r.dossier.hash &&
       ['site', 'line', 'process', 'start', 'end'].every(k => scope[k] === r[k]), '档案版本或范围与请求不一致')
   } else requireValue(revision === null, '请求未绑定档案')
-  const steps = new Set(revision?.report.tables.steps.map(s => s.ref))
+  const steps = new Set(lab ? lab.steps.map(s => s.id) : revision?.report.tables.steps.map(s => s.ref))
   const records = new Map(sources.map(s => [s.id, s]))
   const cited = new Set()
   const gaps = []

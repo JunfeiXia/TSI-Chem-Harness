@@ -4,13 +4,16 @@ import { join } from 'node:path'
 import { readCommandFile } from './core/intake-file.mjs'
 import { journal } from './core/revisions.mjs'
 import {
-  appendProject, checkProjectDestination, compareProjectSnapshots, listProjects, projectView, projectRequests, readProject
+  appendProject, checkProjectDestination, compareProjectSnapshots, listProjects, projectView, projectRequests,
+  readProject, readLabHandoff
 } from './core/projects.mjs'
 import { projectExample } from './project.mjs'
+import { labCaseIds, labDemo, labExample, reviewLab } from './lab.mjs'
+import { renderLabReport } from './workbench/lab-report.mjs'
 
 const json = value => JSON.stringify(value, null, 2) + '\n'
 function readProjectInput(path) {
-  // All JSON numbers in tsi.project/1 are version numbers. Reject a
+  // All JSON numbers in either project input are version numbers. Reject a
   // fractional token before a rounded value could select an integer version.
   return readCommandFile(path, (key, value, context) => {
     if (typeof value === 'number' && !/^[1-9]\d{0,7}$/.test(context.source)) throw new Error()
@@ -20,7 +23,18 @@ function readProjectInput(path) {
 function store(path, value) {
   if (!/\.json$/i.test(path)) throw new Error('请指定新的 JSON 文件')
   checkProjectDestination(path)
-  writeFileSync(path, json(value), { flag: 'wx', mode: 0o600 })
+  const pretty = json(value)
+  const body = Buffer.byteLength(pretty) > 4 * 1024 * 1024 ? JSON.stringify(value) : pretty
+  writeFileSync(path, body, { flag: 'wx', mode: 0o600 })
+}
+function handoff(report, output) {
+  if (output === undefined) return report
+  if (/\.html$/i.test(output)) {
+    checkProjectDestination(output)
+    writeFileSync(output, renderLabReport(report), { flag: 'wx', mode: 0o600 })
+  } else store(output, report)
+  const { projectId, request, digest, snapshot, comparison, handoff, authorized, humanEvaluation, simulatedReview } = report
+  return { projectId, requestId: request.id, snapshot, digest, comparison, handoff, authorized, humanEvaluation, simulatedReview }
 }
 function version(raw) {
   if (!/^[1-9]\d{0,7}$/.test(raw)) throw new Error('版本必须为正整数')
@@ -58,10 +72,21 @@ function demo(dir) {
 function main([mode, ...args]) {
   const [root, id, arg, last] = args
   if (mode === 'demo' && args.length === 1) return demo(root)
+  if (mode === 'lab' && [1, 2].includes(args.length)) {
+    return handoff(labCaseIds.includes(root) ? labDemo(root) : reviewLab(readProjectInput(root)), id)
+  }
+  if (mode === 'lab-template' && args.length === 2) {
+    const input = labExample(root)
+    store(id, input)
+    return { caseId: root, projectId: input.project.id, authorized: false, humanEvaluation: null, simulatedReview: null }
+  }
+  if (mode === 'handoff' && [3, 4].includes(args.length)) {
+    return handoff(readLabHandoff(root, id, version(arg)), last)
+  }
   if (mode === 'save' && args.length === 3) return save(root, readProjectInput(id), arg === 'new' ? null : arg)
   if (mode === 'state' && args.length === 4) {
     const { input } = readProject(root, id)
-    return save(root, { ...input, project: { ...input.project, state: arg },
+    return save(root, { contract: 'tsi.project/1', synthetic: true, project: { ...input.project, state: arg },
       request: null, activities: [], sources: [] }, last)
   }
   if (mode === 'list' && args.length === 1) {
@@ -95,6 +120,8 @@ try {
     console.error('project demo NEW_DIR | list STORE | save STORE INPUT.json new|PARENT_HASH')
     console.error('project requests STORE ID | show STORE ID [VERSION] | diff STORE ID FROM TO | view STORE ID [OUT.json]')
     console.error('project draft STORE ID OUT.json [VERSION] | state STORE ID active|paused|archived PARENT_HASH')
+    console.error('project lab LAB1|FILE [OUT.json|OUT.html] | lab-template LAB1|LAB2|LAB3 OUT.json')
+    console.error('project handoff STORE ID VERSION [OUT.json|OUT.html]')
   }
   process.exitCode = 2
 }

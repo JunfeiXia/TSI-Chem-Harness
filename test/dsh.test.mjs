@@ -7,6 +7,7 @@ import test from 'node:test'
 import { apply, createHarness, inject, name } from '../src/dsh/index.mjs'
 import { changeSummary } from '../src/change.mjs'
 import { projectDemo } from '../src/project.mjs'
+import { labBrief, labDemo } from '../src/lab.mjs'
 import { challengeIds } from '../src/batch.mjs'
 import { trialIds } from '../src/trial.mjs'
 import { assistChange } from '../src/core/assistant.mjs'
@@ -23,7 +24,7 @@ const lineageCases = ['baseline', 'overdraw', 'merge-mismatch', 'recycle-gap', '
 const demoNames = ['tsi_chem_review_demo', 'tsi_chem_review_scaleup', 'tsi_chem_review_lineage',
   'tsi_chem_compare_routes', 'tsi_chem_plan_routes', 'tsi_chem_review_engineering', 'tsi_chem_verify_dossier',
   'tsi_chem_compare_revisions', 'tsi_chem_review_change', 'tsi_chem_assist_change',
-  'tsi_chem_rank_evidence', 'tsi_chem_search_knowledge', 'tsi_chem_project_snapshot']
+  'tsi_chem_rank_evidence', 'tsi_chem_search_knowledge', 'tsi_chem_project_snapshot', 'tsi_chem_lab_handoff']
 const active = { signal: new AbortController().signal }
 
 function mount(summaryPath) {
@@ -525,6 +526,72 @@ test('project tool refuses local paths, user projects, writes and malformed vers
     ...['projectId', 'store', 'path', 'input', 'parent', 'authorized', 'save', 'humanEvaluation', 'simulatedReview']
       .map(key => ({ ...valid, [key]: 'secret' }))]) {
     await assert.rejects(tool.execute(args, active), { name: 'TypeError', message: 'Expected a public project version.' })
+  }
+  await assert.rejects(tool.execute(valid, { signal: AbortSignal.abort() }), { name: 'AbortError' })
+})
+
+test('lab handoff exposes compact public evidence and suppresses insufficient statistics', async () => {
+  const tool = registeredTool(13)
+  const ids = ['LAB1', 'LAB2', 'LAB3']
+  assert.deepEqual(tool.parameters, {
+    type: 'object', additionalProperties: false, required: ['caseId'],
+    properties: { caseId: { type: 'string', enum: ids } },
+  })
+  const { schema } = tool.output
+  for (const caseId of ids) {
+    const args = Object.freeze({ caseId })
+    const report = labDemo(caseId)
+    const expected = structuredClone(labBrief(caseId))
+    assert.equal(expected.digest, report.digest)
+    assert.deepEqual(expected.comparison, report.comparison)
+    assert.deepEqual(expected.handoff, report.handoff)
+    assert.deepEqual(expected.batches, report.batches.map(({ id, outcome, value, reasons, sources }) =>
+      ({ id, outcome, value, reasons, sources })))
+    const value = await tool.execute(args, active)
+    assert.deepEqual(value, expected)
+    assert.equal(value.caseId, caseId)
+    assert.equal(value.contract, 'tsi.lab-brief/1')
+    assert.equal(value.synthetic, true)
+    assert.equal(value.authorized, false)
+    assert.equal(value.humanEvaluation, null)
+    assert.equal(value.simulatedReview, null)
+    assert.match(value.digest, /^[a-f0-9]{64}$/)
+    for (const [object, shape] of [[value, schema], [value.target, schema.properties.target],
+      [value.handoff, schema.properties.handoff], [value.comparison, schema.properties.comparison],
+      ...value.batches.map(b => [b, schema.properties.batches.items])]) {
+      assert.equal(shape.additionalProperties, false)
+      assert.deepEqual(Object.keys(object).sort(), [...shape.required].sort())
+    }
+    const { comparison, batches } = value
+    const insufficient = caseId === 'LAB3'
+    assert.equal(comparison.status, insufficient ? 'INSUFFICIENT' : 'COMPARABLE')
+    assert.equal(comparison.count < 2, insufficient)
+    for (const metric of ['min', 'max', 'mean']) {
+      if (insufficient) assert.equal(comparison[metric], null)
+      else assert.equal(typeof comparison[metric], 'string')
+    }
+    assert.equal(comparison.count, batches.filter(b => b.value !== null).length)
+    for (const b of batches) {
+      if (b.outcome !== 'observed') assert.equal(b.value, null)
+      if (b.value === null) assert.ok(b.reasons.length)
+    }
+    assert.deepEqual(JSON.parse(tool.output.render(args, value)[0].text), expected)
+    batches.length = 0
+    assert.deepEqual(await tool.execute(args, active), expected)
+  }
+})
+
+test('lab handoff refuses arbitrary routes, project identifiers and storage arguments', async () => {
+  const tool = registeredTool(13)
+  const valid = { caseId: 'LAB1' }
+  const trap = () => assert.fail('executed caller code')
+  for (const args of [null, [], {}, 'LAB1', Object.create(valid), Object.assign(Object.create({}), valid),
+    new Proxy(valid, { getPrototypeOf: trap }), Object.defineProperty({}, 'caseId', { get: trap, enumerable: true }),
+    Object.defineProperty({}, 'caseId', { value: 'LAB1' }), { ...valid, [Symbol('secret')]: true },
+    ...['LAB0', 'LAB4', 'LAB1 ', 'lab1', 'PJ3', '../LAB1', 1, ['LAB1'], null, undefined].map(caseId => ({ caseId })),
+    ...['path', 'projectId', 'requestId', 'store', 'route', 'samples', 'input', 'authorized', 'humanEvaluation']
+      .map(key => ({ ...valid, [key]: 'secret' }))]) {
+    await assert.rejects(tool.execute(args, active), { name: 'TypeError', message: 'Expected one public lab case.' })
   }
   await assert.rejects(tool.execute(valid, { signal: AbortSignal.abort() }), { name: 'AbortError' })
 })

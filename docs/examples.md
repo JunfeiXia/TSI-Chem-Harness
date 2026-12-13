@@ -21,9 +21,12 @@
 | [原件排序](focus.md) | `tsi_chem_rank_evidence` | `{"caseId":"T038"}` |
 | [知识卡检索](knowledge.md) | `tsi_chem_search_knowledge` | `{"domain":"equipment","query":"EQ-05"}` |
 | [项目快照](projects.md) | `tsi_chem_project_snapshot` | `{"version":2}` |
+| [小试比较与研发交接](lab.md) | `tsi_chem_lab_handoff` | `{"caseId":"LAB1"}` |
 | [选配 ORD 摘要](ord.md) | `tsi_chem_review_ord` | `{}` |
 
-前三个工具使用各自的固定场景。路线工具提供四个目标，档案版本比较支持 R1 至 R5 中两个不同的版本。可用的公开练习编号为 K001–K072、T001–T054。默认加载前 13 个工具，最后一个需要经校验的 ORD 摘要。
+前三个工具使用各自的固定场景。路线工具提供四个目标，档案版本比较支持 R1 至 R5 中两个不同的版本。可用的公开练习编号为 K001–K072、T001–T054 和 LAB1–LAB3。默认加载前 14 个工具，最后一个需要经校验的 ORD 摘要。
+
+**哪几批小试能直接比较？** 在 `LAB1` 中核对 `target` 的检测方法、版本和计量基准。5 批中有 3 批可比，平均含量为 95%。`LB3` 失败，`LB4` 的方法版本不符，两批均保留在 `handoff.pending`。用 `LAB2` 查看全部可比的结果，再用 `LAB3` 查看样本不足时的 `INSUFFICIENT` 和空均值。工具只读三个公开摘要。自己的虚构路线和样品请用[本地小试指南](lab.md)处理。
 
 **如何追踪项目变更？** 将 `version` 依次设为整数 `1`、`2`、`3`，读取虚构项目 `PJ1` 的三份公开摘要。第 2 版切换到 `L2` 线，`changes` 中包含 `request.line`。第 3 版补交 `SR4`，`gaps` 中仍保留 `SR3` 的撤回记录，档案状态仍为 `NEEDS_REVIEW`。自己的项目请用[本地项目命令](projects.md)查看。
 
@@ -33,6 +36,7 @@
 
 | 入口 | 操作 | 观察结果 |
 | --- | --- | --- |
+| [小试比较](http://127.0.0.1:4196/#lab/LAB1) | 打开分支合并路线，核对失败批次和方法版本不符的记录 | 哪些独立批次参与比较，交接时还需说明什么 |
 | [项目快照](http://127.0.0.1:4196/#project/2) | 查看 PJ1 第 2 版，切换到第 3 版核对补证 | 换线后哪些来源已撤回，哪些研发活动仍有记录 |
 | [多步规划](http://127.0.0.1:4196/#plan/BA/B/expand) | 选择路线 B，检查三个步骤的证据，再切换外购边界 | 规划步骤和上游依据如何改变 |
 | [工程联动](http://127.0.0.1:4196/#engineering/BA/B/expand/supplier/original) | 从更换供应商切换到补证，再模拟换线 | B1 的变化如何影响 B2、B3 |
@@ -51,6 +55,7 @@
 npm run demo -- transfer
 npm run scaleup -- combined
 npm run lineage -- overdraw
+npm run project -- lab LAB1
 npm run rank -- T038
 npm run knowledge -- EQ-05 equipment
 npm run benchmark

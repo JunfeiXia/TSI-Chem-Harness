@@ -6,6 +6,8 @@
 
 当前仅接受虚构项目。所有写入由本机命令行或本地核心接口发起。DSH 仅能读取内置示例的三份摘要。工作台可离线查看项目视图，不写项目库。
 
+管理自定义路线、多批小试、样品和分析读数时，使用[小试模板与交接指南](lab.md)中的 `tsi.project/2`。两种输入共用项目版本库。下文介绍不含小试明细的 `tsi.project/1`。
+
 ## 先看一次换线
 
 在源码目录运行下列命令，演示目录须尚不存在。需要 Node.js 24.9 或更高的 24.x 版本，无需模型或 Python。
@@ -92,4 +94,4 @@ npm run project -- view ../chem-projects PJ2 ../pj2-view.json
 - `tsi.project-snapshot/1` 将输入、指定工程档案、规则和执行版本、来源问题及父版哈希写入独立项目目录。`digest` 标识规范化输入与规则、执行版本，输入中含绑定的档案哈希。`hash` 覆盖整份快照正文及父版。来源摘要用原文字符串的 JSON 编码计算 SHA-256。
 - `show` 和 `view` 均先顺序核对完整项目链。缺少中间版本、输入不一致、摘要错误或规则不受支持会中止读取。相同档案执行版本还会复算档案结果。旧版结果仍按原版保留。现有本地文件系统须支持硬链接，需独立备份。哈希链不能证明没有人整体替换或截短历史，重要版本应另存可信的头版摘要。
 - [核心接口](../src/index.mjs)提供 `appendProject`、`readProject`、`listProjects`、`projectRequests`、`projectView`、`compareProjectSnapshots` 和 `projectDemo`。商用骨架沿用同一核心。未接入企业权限或真实生产记录。
-- 结果固定 `authorized: false`，人工评估和模拟人工评估均为 `null`。尚未处理自定义路线拓扑、独立小试批的可比性或完整的中试联审，见[后续范围](framework.md)。
+- 结果固定 `authorized: false`，人工评估和模拟人工评估均为 `null`。自定义路线拓扑和可比性由[小试请求](lab.md)处理。完整的中试联审待实现，见[后续范围](framework.md)。

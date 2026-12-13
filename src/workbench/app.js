@@ -2,7 +2,7 @@
 'use strict'
 
 const byId = id => document.getElementById(id)
-const { version, catalog, reports, plans, diagrams, engineering, verification, revisions, batch, project,
+const { version, catalog, reports, plans, diagrams, engineering, verification, revisions, batch, project, labs,
   liveAssist, trial, knowledge, strategySnapshot, stressSnapshot, focusSnapshot, performanceSnapshot } = JSON.parse(byId('data').textContent)
 const token = document.querySelector('meta[name=tsi-token]').content
 const { targets } = catalog
@@ -89,10 +89,11 @@ function show(title, content, wide = false) {
 function render() {
   load()
   byId('header').innerHTML = `<div class="wrap bar"><div class="brand">${logo}TSI Chem</div>
-    <nav>${Object.entries(nav).map(([k, v]) => `<button data-act="page/${k}" aria-current="${state.page === k}">${icon(k)}${v}</button>`).join('')}</nav>
-    <div class="row"><small class="local"><i></i>${token ? '本机服务' : '离线版'}</small><button class="dark" data-act="export">${icon('export')}${state.page === 'project' ? '导出项目视图' : '导出报告'}</button></div></div>`
+    <nav>${Object.entries(nav).map(([k, v]) => `<button data-act="page/${k}" aria-current="${(state.page === 'lab' ? 'project' : state.page) === k}">${icon(k)}${v}</button>`).join('')}</nav>
+    <div class="row"><small class="local"><i></i>${token ? '本机服务' : '离线版'}</small><button class="dark" data-act="export">${icon('export')}${state.page === 'project' ? '导出项目视图' : state.page === 'lab' ? '导出交接材料' : '导出报告'}</button></div></div>`
   const extra = state.page === 'routes' ? '' : `<select aria-label="当前路线" id="routeSelect">${report.routes.map(r => `<option value="${r.id}" ${r === route ? 'selected' : ''}>路线 ${r.id} · ${r.name}</option>`).join('')}</select>`
   byId('main').innerHTML = state.page === 'project' ? `<div class="wrap project">${projectPanel()}</div>` :
+    state.page === 'lab' ? `<div class="wrap lab">${labPanel()}</div>` :
     state.page === 'knowledge' ? `<div class="wrap">${knowledgePage()}</div>` :
     state.page === 'trial' ? '<div class="wrap" id="trial-app"></div>' :
     state.page === 'batch' ? `<div class="wrap">${batchPanel()}</div>` :
@@ -113,7 +114,9 @@ function render() {
     const active = byId('main').querySelector?.('.batch-row[aria-pressed=true]')
     if (active) active.parentElement.scrollTop = active.offsetTop - active.clientHeight
   }
-  const notice = state.page === 'project'
+  const notice = state.page === 'lab'
+    ? '虚构小试数据仅供研发交接。材料汇编不授予中试或生产权限。'
+    : state.page === 'project'
     ? '项目快照仅供回查虚构记录。工作台不写入项目库，也不授予试验或生产权限。'
     : state.page === 'versions'
     ? '档案对照仅核查所填记录。原件真实性、授权与现场条件须由责任人复核。'
@@ -356,6 +359,7 @@ async function match(event) {
   } catch { if (current === lookup) results.textContent = '无法连接本机解析服务。' }
 }
 function download() {
+  if (state.page === 'lab') return labAction('export')
   if (state.page === 'project') return projectAction('export')
   if (state.page === 'knowledge') return knowledgeAction('export')
   if (state.page === 'trial') {
@@ -406,6 +410,7 @@ async function act(action) {
     case 'audit': return engineeringAudit(value)
     case 'versions': return revisionAction(value)
     case 'project': return projectAction(value)
+    case 'lab': return labAction(value)
     case 'moc': return changeAction(value)
     case 'batch': return batchAction(value)
     case 'kb': return knowledgeAction(value)
@@ -431,6 +436,7 @@ async function act(action) {
         page: ['plan', 'engineering'].includes(state.page) ? state.page : 'routes' })
       break
     case 'page':
+      if (state.page === 'lab') clearLab()
       if (state.page === 'project' && value !== 'project') clearProject()
       if (state.page === 'versions') clearComparison()
       state.page = value
@@ -459,6 +465,8 @@ document.addEventListener('click', event => {
 })
 document.addEventListener('change', event => {
   const { id, value } = event.target
+  if (id === 'lab-file') return loadLab(event.target.files[0])
+  if (id === 'lab-case' || id === 'lab-sample' || id === 'lab-step') return labAction(id.slice(4) + ':' + value)
   if (id === 'project-file') return loadProject(event.target.files[0])
   if (id === 'project-base' || id === 'project-version') return projectSelect(id, value)
   if (id === 'batchGroup' || id === 'batchStatus') batchFilter(id, value)
@@ -489,6 +497,11 @@ document.addEventListener('submit', event => {
 // stay out of addresses, referrers and exported reports.
 function openBookmark() {
   const [page, id, key, supply, change, site] = location.hash.slice(1).split('/')
+  if (page === 'lab') {
+    state.page = page
+    if (Object.hasOwn(labs, id)) labSelection.id = id
+    return
+  }
   if (page === 'project') {
     state.page = page
     if (/^[1-9]\d{0,3}$/.test(id) && project.snapshots[Number(id) - 1]) {
@@ -541,6 +554,7 @@ function openBookmark() {
 }
 window.addEventListener('hashchange', () => {
   if (dialog.open) dialog.close()
+  if (state.page === 'lab') clearLab()
   if (state.page === 'project') clearProject()
   clearComparison()
   state.page = 'routes'

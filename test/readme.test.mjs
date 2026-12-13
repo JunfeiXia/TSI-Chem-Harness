@@ -13,7 +13,7 @@ test('README navigation and both TSILIANG wordmarks are available locally', () =
   for (const target of ['https://www.tsiliang.com/', 'https://github.com/JunfeiXia/TSI-Chem-Harness',
     'https://gitcode.com/tsiliang/TSI-Chem-Harness']) assert.ok(readme.includes('href="' + target + '"'))
   assert.ok(readme.includes('](docs/getting-started.md)'))
-  for (const path of ['README.md', 'docs/getting-started.md', 'docs/examples.md', 'docs/framework.md', 'docs/projects.md']) {
+  for (const path of ['README.md', 'docs/getting-started.md', 'docs/examples.md', 'docs/framework.md', 'docs/projects.md', 'docs/lab.md']) {
     for (const [,link] of read(path).matchAll(/\]\(([^)]+)\)/g)) {
       if (!/^(https?:|#)/.test(link)) assert.ok(statSync(new URL(link, url(path))).isFile(), link)
     }
@@ -29,7 +29,7 @@ test('README navigation and both TSILIANG wordmarks are available locally', () =
   }
 })
 
-test('the documented public tool calls and PJ1 and T038 walkthroughs match the installed tool contract', async () => {
+test('public tool examples and walkthroughs match the installed tool contract', async () => {
   const tools = new Map()
   apply({tools:{register:tool => tools.set(tool.name,tool)}})
   const examples = new Map(Array.from(read('docs/examples.md').matchAll(/`(tsi_chem_\w+)` \| `(\{[^}]*\})`/g),
@@ -41,6 +41,22 @@ test('the documented public tool calls and PJ1 and T038 walkthroughs match the i
     assert.ok(tools.has(name),name)
     const r = await tools.get(name).execute(params,{signal})
     assert.equal(r.authorized,false,name)
+    if (name === 'tsi_chem_lab_handoff') {
+      assert.equal(r.caseId,'LAB1')
+      assert.equal(r.batches.length,5)
+      assert.equal(r.target.unit,'%')
+      assert.equal(r.comparison.status,'COMPARABLE')
+      assert.equal(r.comparison.count,3)
+      assert.equal(r.comparison.mean,'95')
+      assert.deepEqual(r.handoff.pending,['LB3','LB4'])
+      assert.equal(r.batches.find(b => b.id === 'LB3').outcome,'failed')
+      assert.ok(r.batches.find(b => b.id === 'LB4').reasons.includes('method_version_mismatch'))
+      const matched = await tools.get(name).execute({caseId:'LAB2'},{signal})
+      assert.equal(matched.comparison.count,matched.batches.length)
+      const few = await tools.get(name).execute({caseId:'LAB3'},{signal})
+      assert.equal(few.comparison.status,'INSUFFICIENT')
+      assert.equal(few.comparison.mean,null)
+    }
     if (name === 'tsi_chem_project_snapshot') {
       assert.equal(r.projectId,'PJ1')
       assert.equal(r.version,2)

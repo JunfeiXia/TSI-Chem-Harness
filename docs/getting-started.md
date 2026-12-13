@@ -48,7 +48,7 @@ pkg=$(npm pack --silent --ignore-scripts)
 tgz="$PWD/$pkg"
 ```
 
-确认已生成 `tsi-chem-harness-0.1.0-alpha.17.tgz`。如果已有这个包，PowerShell 可改用 `$tgz = (Resolve-Path -LiteralPath './tsi-chem-harness-0.1.0-alpha.17.tgz').Path`，macOS / Linux 使用 `tgz="$PWD/tsi-chem-harness-0.1.0-alpha.17.tgz"`。后续步骤在同一个终端运行。
+确认已生成 `tsi-chem-harness-0.1.0-alpha.18.tgz`。如果已有这个包，PowerShell 可改用 `$tgz = (Resolve-Path -LiteralPath './tsi-chem-harness-0.1.0-alpha.18.tgz').Path`，macOS / Linux 使用 `tgz="$PWD/tsi-chem-harness-0.1.0-alpha.18.tgz"`。后续步骤在同一个终端运行。
 
 ### 2. 安装并检查
 
@@ -97,6 +97,8 @@ npm run workbench
 3. 打开 [R1 → R2 换商前后](http://127.0.0.1:4196/#versions/R1/R2)，先看受影响的工序，再比较 R2 → R3 的补证。
 4. 打开 [PJ1 研发项目](http://127.0.0.1:4196/#project/2)，对比换线前后的来源和失败记录。按[项目指南](projects.md)创建自己的虚构项目。
 
+5. 打开 [LAB1 小试比较与交接](http://127.0.0.1:4196/#lab/LAB1)。查看 T4 的两路输入，核对 5 批中有哪 3 批可比。按[小试指南](lab.md)导出 JSON 和可打印的交接材料。
+
 终端按 Ctrl+C 停止服务。要离线浏览，可执行 `npm run workbench -- --export ../workbench.html`，打开新生成的文件。目标文件必须尚不存在。离线 HTML 可打开本地项目视图，工程表格对比和结构解析需要本机服务。
 
 ## 常见问题
@@ -108,7 +110,7 @@ npm run workbench
 | 离线安装报告依赖未缓存 | 当前插件无额外 npm 运行依赖。检查已有 DSH 配置的其他依赖和 pnpm 是否就绪，在获准联网的环境准备缺失的依赖。 |
 | 已安装却没有工具 | 核对 `list`、`--dump-config` 和启动时的配置名，再确认会话加载了工具。不要将完整配置或密钥贴到公开问题中。 |
 | 工作台端口被占用 | 运行 `npm run workbench -- --port 4197`，打开 [备用端口](http://127.0.0.1:4197/#knowledge/T038)。 |
-| 只能看到 13 个工具 | 默认如此。仅在配置并通过校验的 [ORD 摘要](ord.md)可用时才加载第 14 个工具。 |
+| 只能看到 14 个工具 | 默认如此。仅在配置并通过校验的 [ORD 摘要](ord.md)可用时才加载第 15 个工具。 |
 
 ## 接下来
 

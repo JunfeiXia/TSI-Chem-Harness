@@ -8,6 +8,9 @@ import { fileURLToPath } from 'node:url'
 const cwd = fileURLToPath(new URL('../', import.meta.url))
 process.chdir(cwd)
 const dist = [
+  'docs/lab.md', 'templates/lab.json', 'src/lab.mjs', 'src/core/project-fields.mjs',
+  'src/core/lab-model.mjs', 'src/core/lab-review.mjs', 'src/workbench/lab-report.mjs',
+  'src/workbench/lab-ui.js', 'src/workbench/lab.css',
   'docs/projects.md', 'templates/project.json', 'src/project-cli.mjs', 'src/project.mjs',
   'src/core/project-model.mjs', 'src/core/projects.mjs', 'src/workbench/project-ui.js', 'src/workbench/project.css',
   'docs/getting-started.md', 'docs/examples.md', 'docs/framework.md',
@@ -66,6 +69,7 @@ const dist = [
   'src/dsh/index.mjs', 'src/index.mjs', 'src/providers/synthetic.mjs'
 ]
 const repo = [...dist, '.gitattributes', '.gitignore', '.github/workflows/ci.yml',
+  'test/lab.test.mjs', 'test/lab-ui.test.mjs',
   'test/performance.test.mjs', 'tools/evaluation/performance.mjs', 'test/knowledge-links.test.mjs', 'test/focus.test.mjs',
   'test/projects.test.mjs', 'test/project-ui.test.mjs', 'test/readme.test.mjs', 'test/auto-benchmark.test.mjs',
   'test/strategies.test.mjs', 'test/stress.test.mjs', 'tools/evaluation/stress.mjs',
