@@ -1,6 +1,6 @@
 {
   "name": "tsi-chem-harness",
-  "version": "0.1.0-alpha.22",
+  "version": "0.1.0-alpha.23",
   "description": "Read-only DeepSeek Harness plugin for evidence and process handoff review",
   "license": "Apache-2.0",
   "type": "module",
@@ -9,6 +9,7 @@
   "exports": {
     ".": "./src/dsh/index.mjs",
     "./core": "./src/index.mjs",
+    "./master-data": "./src/master-data.mjs",
     "./inspection": "./src/inspection.mjs",
     "./replay": "./src/replay.mjs",
     "./package.json": "./package.json"
@@ -23,6 +24,7 @@
     "evaluate": "node tools/evaluation/replay.mjs",
     "verify": "node tools/evaluation/verify.mjs",
     "dossier": "node src/dossier-cli.mjs",
+    "master": "node src/master-cli.mjs",
     "inspection": "node src/inspection-cli.mjs",
     "project": "node src/project-cli.mjs",
     "change": "node src/change-cli.mjs",
@@ -41,7 +43,7 @@
     "architecture": "node --experimental-vm-modules --disable-warning=ExperimentalWarning scripts/check-architecture.mjs",
     "storage-check": "node --disable-warning=ExperimentalWarning tools/evaluation/storage.mjs",
     "check:auto": "node scripts/test-automated.mjs && node scripts/check-distribution.mjs && npm run architecture",
-    "acceptance": "node --test test/acceptance.test.mjs test/linked-ui.test.mjs test/inspection.test.mjs test/inspection-audit.test.mjs && npm run architecture && npm run storage-check",
+    "acceptance": "node --test test/acceptance.test.mjs test/linked-ui.test.mjs test/inspection.test.mjs test/inspection-audit.test.mjs test/master-data.test.mjs test/master-report.test.mjs && npm run architecture && npm run storage-check",
     "check": "node --test && node scripts/check-distribution.mjs && npm run architecture"
   }
 }

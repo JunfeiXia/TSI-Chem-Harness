@@ -8,12 +8,12 @@ import { reviewDossier } from '../intake.mjs'
 const limit = 4 * 1024 * 1024
 const reader = fileURLToPath(new URL('../../tools/intake/read_xlsx.py', import.meta.url))
 
-function bytes(path) {
+function bytes(path, maxBytes = limit) {
   if (!lstatSync(path).isFile()) throw new Error()
   const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
   try {
     const stat = fstatSync(fd)
-    if (!stat.isFile() || !stat.size || stat.size > limit) throw new Error()
+    if (!stat.isFile() || !stat.size || stat.size > maxBytes) throw new Error()
     const buffer = Buffer.alloc(stat.size + 1)
     const count = readSync(fd, buffer)
     if (count !== stat.size) throw new Error()
@@ -48,8 +48,9 @@ export function parseJson(buffer, preserveDecimals = true, reviver) {
   } catch { throw new Error('JSON 编码、语法、深度或重复字段错误') }
 }
 
-export function readCommandFile(path, reviver) {
-  return parseJson(bytes(path), false, reviver).input
+export function readCommandFile(path, reviver, maxBytes = limit) {
+  if (!Number.isSafeInteger(maxBytes) || maxBytes < 1 || maxBytes > 128 * 1024 * 1024) throw new Error()
+  return parseJson(bytes(path, maxBytes), false, reviver).input
 }
 
 function parseExcel(buffer) {

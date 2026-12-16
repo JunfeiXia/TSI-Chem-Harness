@@ -8,6 +8,7 @@
 | --- | --- | --- |
 | 在 DeepSeek Harness 中调用工具 | Node.js 24.x（至少 24.9）、npm、pnpm、已安装的 DSH | [安装插件](#安装插件) |
 | 在浏览器看原件和跨领域路径 | Node.js 24.x 和 npm | [本机工作台](#本机工作台) |
+| 追溯跨系统物料或设备变更 | 运行 `npm run master -- demo ../master-demo`，打开生成的 `report.html` | [主数据与血缘](master-data.md) |
 | 核对设备证明及读权撤回 | Node.js 24.x，运行 `npm run inspection -- demo ../proof-demo` | [只读适配与追踪](inspection.md) |
 | 从小试批次核对候选产线 | Node.js 24.x 和 npm | [中试工程联审](pilot.md) |
 | 从 Excel 或 JSON 开始 | 读 Excel 时另需 Python 3 标准库 | [工程档案导入](intake.md) |
@@ -50,7 +51,7 @@ pkg=$(npm pack --silent --ignore-scripts)
 tgz="$PWD/$pkg"
 ```
 
-确认已生成 `tsi-chem-harness-0.1.0-alpha.22.tgz`。如果已有这个包，PowerShell 可改用 `$tgz = (Resolve-Path -LiteralPath './tsi-chem-harness-0.1.0-alpha.22.tgz').Path`，macOS / Linux 使用 `tgz="$PWD/tsi-chem-harness-0.1.0-alpha.22.tgz"`。后续步骤在同一个终端运行。
+确认已生成 `tsi-chem-harness-0.1.0-alpha.23.tgz`。如果已有这个包，PowerShell 可改用 `$tgz = (Resolve-Path -LiteralPath './tsi-chem-harness-0.1.0-alpha.23.tgz').Path`，macOS / Linux 使用 `tgz="$PWD/tsi-chem-harness-0.1.0-alpha.23.tgz"`。后续步骤在同一个终端运行。
 
 ### 2. 安装并检查
 

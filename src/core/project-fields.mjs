@@ -40,3 +40,21 @@ export function list(items, max, convert, keyOf = row => row.id ?? row) {
     return (x > y) - (x < y)
   })
 }
+
+// Examine data descriptors before serializing API inputs. In particular,
+// never invoke a supplied getter, Proxy trap or toJSON method.
+export function plainData(value, depth = 0) {
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') return
+  if (typeof value === 'number' && Number.isFinite(value) && !Object.is(value, -0)) return
+  if (typeof value !== 'object' || types.isProxy(value) || depth > 32) throw new Error()
+  const array = Array.isArray(value)
+  if (Object.getPrototypeOf(value) !== (array ? Array.prototype : Object.prototype)) throw new Error()
+  const keys = Reflect.ownKeys(value)
+  if (array && keys.length !== value.length + 1) throw new Error()
+  for (const [i, key] of keys.entries()) {
+    if (array && key === 'length') continue
+    const d = Object.getOwnPropertyDescriptor(value, key)
+    if (typeof key !== 'string' || !d.enumerable || !('value' in d) || (array && key !== String(i))) throw new Error()
+    plainData(d.value, depth + 1)
+  }
+}

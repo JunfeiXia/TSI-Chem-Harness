@@ -2,6 +2,8 @@
 
 先读[框架现状与下一阶段建议](framework.md)，了解哪些检查可以共同运行、哪些仍限于各自的样例。下文记录各模块的实现契约与版次。
 
+[P6.2 跨系统主数据](master-data.md)通过 `tsi-chem-harness/master-data` 接收分区或扁平的虚构记录。身份映射先于属性归并，依赖按组织、厂线、设备、物料、证明及项目关系构建。`tsi.master-report/1` 同时保留候选来源、未映射项和双向查询所需的边。报告只按输入重建核验。命令行可与 P5 已回放的中试快照核对六条关系。主数据模块自身不访问文件、网络或企业读权入口。
+
 [P6.1 设备检验证明](inspection.md)由宿主显式引入 `tsi-chem-harness/inspection`。外部读权与项目历史分开，读取前后按同一主体、项目快照、设备和计划时间核验授权。返回 `tsi.inspection-check/1`，每次审计以 `tsi.inspection-event/1` 追加。DSH、离库核验和核心总入口没有反向依赖。记录不改变 P5 的联审状态。
 
 [P5 整体验收与存储评估](acceptance.md)记录项目链、文件适配器与纯数据核验入口之间的依赖边界。`projectReports` 一次回放得到四份关联报告，`auditProjectStore` 检查项目链及引用的档案版本。集成方可单独从 `tsi-chem-harness/replay` 导入 `verifyTransferPackage`。

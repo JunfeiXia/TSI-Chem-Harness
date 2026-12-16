@@ -34,6 +34,7 @@
 | 导入工程档案、核对换商与换线差异 | [Excel 模板](templates/template.xlsx) · [填写说明](docs/intake.md) · [版本对照](docs/revisions.md) |
 | 核对候选产线、共享资源和合规凭据 | [中试工程联审](docs/pilot.md) · [批次与排程](docs/lineage.md) |
 | 追查换商影响、核对补证和交付版本 | [变更影响与交接包](docs/impact.md) · [换商演示](http://127.0.0.1:4196/#impact/IMP4) |
+| 统一跨系统编码、核对数据质量和追溯上下游 | [主数据与血缘指南](docs/master-data.md) · `npm run master -- demo ../master-demo` |
 | 核对设备检验证明、撤权和版本冲突 | [企业只读适配指南](docs/inspection.md) · `npm run inspection -- demo ../proof-demo` |
 | 查找原件、追踪变更和复核未决项 | [知识库](docs/knowledge.md) · [跨领域关联](docs/knowledge-links.md) · [变更评审](docs/change.md) |
 
@@ -61,7 +62,7 @@ npm run workbench
 
 ## 安装插件
 
-要在 [DeepSeek Harness](https://www.deepseek.com/harness/zh/)（DSH）中使用，还需准备 pnpm 和 DSH。本版 `0.1.0-alpha.22` 使用 DSH `0.2.2-rc.5` 验证。在源码目录打开新终端，选择一组命令，装入 `web` 配置。
+要在 [DeepSeek Harness](https://www.deepseek.com/harness/zh/)（DSH）中使用，还需准备 pnpm 和 DSH。本版 `0.1.0-alpha.23` 使用 DSH `0.2.2-rc.5` 验证。在源码目录打开新终端，选择一组命令，装入 `web` 配置。
 
 **Windows PowerShell**
 

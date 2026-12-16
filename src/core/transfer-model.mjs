@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-import { types } from 'node:util'
 import { reviewDossier } from '../intake.mjs'
 import { compileLab } from './lab-review.mjs'
 import { pilotImpact } from './pilot-impact.mjs'
-import { positive, requireValue } from './project-fields.mjs'
+import { positive, requireValue, plainData } from './project-fields.mjs'
 import { flags, replayProjectPrefix } from './project-chain.mjs'
 import { encode, maxBytes, revisionRecord, validHash, validId } from './revision-model.mjs'
 import { fingerprint } from './transfer.mjs'
@@ -68,24 +67,6 @@ export function assemble(history, from, to) {
   const result = { ...body, digest: fingerprint(body) }
   sizeCheck(encode(result))
   return result
-}
-
-// Examine data descriptors before serializing API inputs. In particular,
-// never invoke a supplied getter, Proxy trap or toJSON method.
-function plainData(value, depth = 0) {
-  if (value === null || typeof value === 'string' || typeof value === 'boolean') return
-  if (typeof value === 'number' && Number.isFinite(value) && !Object.is(value, -0)) return
-  if (typeof value !== 'object' || types.isProxy(value) || depth > 32) throw new Error()
-  const array = Array.isArray(value)
-  if (Object.getPrototypeOf(value) !== (array ? Array.prototype : Object.prototype)) throw new Error()
-  const keys = Reflect.ownKeys(value)
-  if (array && keys.length !== value.length + 1) throw new Error()
-  for (const [i, key] of keys.entries()) {
-    if (array && key === 'length') continue
-    const d = Object.getOwnPropertyDescriptor(value, key)
-    if (typeof key !== 'string' || !d.enumerable || !('value' in d) || (array && key !== String(i))) throw new Error()
-    plainData(d.value, depth + 1)
-  }
 }
 
 export function verifyTransferPackage(bundle, expectedDigest) {

@@ -13,7 +13,7 @@ test('README navigation and both TSILIANG wordmarks are available locally', () =
   for (const target of ['https://www.tsiliang.com/', 'https://github.com/JunfeiXia/TSI-Chem-Harness',
     'https://gitcode.com/tsiliang/TSI-Chem-Harness']) assert.ok(readme.includes('href="' + target + '"'))
   assert.ok(readme.includes('](docs/getting-started.md)'))
-  for (const path of ['README.md', '.github/README.md', 'docs/acceptance.md', 'docs/inspection.md', 'docs/impact.md', 'docs/pilot.md', 'docs/getting-started.en.md', 'docs/getting-started.md', 'docs/examples.md', 'docs/framework.md', 'docs/projects.md', 'docs/lab.md']) {
+  for (const path of ['README.md', '.github/README.md', 'docs/acceptance.md', 'docs/inspection.md', 'docs/master-data.md', 'docs/impact.md', 'docs/pilot.md', 'docs/getting-started.en.md', 'docs/getting-started.md', 'docs/examples.md', 'docs/framework.md', 'docs/projects.md', 'docs/lab.md']) {
     for (const [,link] of read(path).matchAll(/\]\(([^)]+)\)/g)) {
       if (!/^(https?:|#)/.test(link)) assert.ok(statSync(new URL(link, url(path))).isFile(), link)
     }
@@ -36,7 +36,7 @@ test('both repository landing pages offer the other language and the same plugin
     ['.github/README.md', '../README.md', '../docs/getting-started.en.md']
   ]) {
     const page = read(path)
-    for (const text of ['href="' + other + '"', '](' + guide + ')', version, 'tsi_chem_pilot_review', 'IMP4', 'IMP5', 'docs/impact.md', 'docs/acceptance.md', 'docs/inspection.md', 'npm run inspection', 'npm run check:auto',
+    for (const text of ['href="' + other + '"', '](' + guide + ')', version, 'tsi_chem_pilot_review', 'IMP4', 'IMP5', 'docs/impact.md', 'docs/acceptance.md', 'docs/inspection.md', 'docs/master-data.md', 'npm run master', 'npm run inspection', 'npm run check:auto',
       'https://www.tsiliang.com/', 'https://github.com/JunfeiXia/TSI-Chem-Harness',
       'https://gitcode.com/tsiliang/TSI-Chem-Harness', 'PIL1', 'PIL2', 'PIL3',
       'dsh plugin --profile web add "$tgz" --offline --ignore-scripts',

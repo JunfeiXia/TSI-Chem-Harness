@@ -54,20 +54,26 @@ assert.equal(entry('.'), 'src/dsh/index.mjs')
 assert.equal(entry('./replay'), 'src/replay.mjs')
 assert.equal(entry('./core'), 'src/index.mjs')
 assert.equal(entry('./inspection'), 'src/inspection.mjs')
+assert.equal(entry('./master-data'), 'src/master-data.mjs')
+for (const name of ['.', './core', './replay', './inspection']) {
+  for (const file of reachable(entry(name))) {
+    assert.doesNotMatch(file, /^src\/(?:workbench\/|core\/)?master(?:-|\.)/, name)
+  }
+}
 for (const name of ['.', './core', './replay']) {
   const visible = reachable(entry(name))
   for (const file of ['src/inspection.mjs', 'src/inspection-audit.mjs', 'src/inspection-cli.mjs']) {
     assert.ok(!visible.has(file), name + ' must not load the inspection adapter')
   }
 }
-assert.deepEqual(Object.keys(pkg.exports).sort(), ['.', './core', './inspection', './package.json', './replay'])
+assert.deepEqual(Object.keys(pkg.exports).sort(), ['.', './core', './inspection', './master-data', './package.json', './replay'])
 const pure = ['node:crypto', 'node:util']
 function check(name, allowed) {
   const closure = [...reachable(entry(name))]
   for (const file of closure) {
     if (file.startsWith('node:')) assert.ok(allowed.includes(file), name + ' → ' + file)
     else assert.doesNotMatch(file, /^(?:src\/(?:workbench\/|index\.mjs|core\/(?:projects|revisions|transfer-package|change-store)\.mjs))|-cli\.mjs$/, name)
-    if (name === './replay') {
+    if (name === './replay' || name === './master-data') {
       assert.doesNotMatch(file, /^src\/(?:dsh|providers)\/.+\.mjs$|^templates\//, name)
     }
   }
@@ -76,7 +82,8 @@ function check(name, allowed) {
 }
 const dsh = check('.', [...pure, 'node:fs', 'node:path'])
 const replay = check('./replay', pure)
+const master = check('./master-data', pure)
 const inspection = check('./inspection', [...pure, 'node:fs', 'node:path'])
 console.log(JSON.stringify({ contract: 'tsi.architecture-check/1', status: 'PASS', nodeModules: modules.length,
-  edges: [...graph.values()].reduce((n, deps) => n + deps.size, 0), cycles: 0, dsh, replay, inspection,
+  edges: [...graph.values()].reduce((n, deps) => n + deps.size, 0), cycles: 0, dsh, replay, inspection, master,
   authorized: false, humanEvaluation: null, simulatedReview: null }))
