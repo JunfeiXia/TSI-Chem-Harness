@@ -2,6 +2,8 @@
 import { types } from 'node:util'
 
 export const positive = n => Number.isSafeInteger(n) && n >= 1 && n <= 99999999
+export const validId = id => typeof id === 'string' && /^[A-Z]{1,4}[0-9]{1,8}$/.test(id)
+export const validHash = value => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value)
 
 export function requireValue(ok, message) {
   if (!ok) throw new TypeError(message)

@@ -34,6 +34,7 @@
 | Import an engineering dossier and compare supplier or line changes | [Excel template](../templates/template.xlsx) · [Import guide](../docs/intake.md) · [Revisions](../docs/revisions.md) |
 | Review candidate lines, shared resources and compliance records | [Pilot review](../docs/pilot.md) · [Change impact](../docs/impact.md) · [Scheduling](../docs/lineage.md) |
 | Trace supplier changes and verify a transfer package | [Change impact](../docs/impact.md) · [Supplier example](http://127.0.0.1:4196/#impact/IMP4) |
+| Check inspection records, revocation and version conflicts | [Read-only adapter](../docs/getting-started.en.md#check-equipment-inspection-records) · [Contract](../docs/inspection.md) · `npm run inspection -- demo ../proof-demo` |
 | Locate source records and revisit open issues | [Knowledge base](../docs/knowledge.md) · [Evidence links](../docs/knowledge-links.md) · [Change review](../docs/change.md) |
 
 ## Quick start
@@ -60,7 +61,7 @@ Use [linked reports](../docs/getting-started.en.md#trace-a-change-and-verify-a-p
 
 ## Install the plugin
 
-To use [DeepSeek Harness](https://www.deepseek.com/harness/) (DSH), also install pnpm and DSH. Version `0.1.0-alpha.21` was tested with DSH `0.2.2-rc.5`. Open a second terminal in the repository directory and select your shell to install the package into the `web` profile.
+To use [DeepSeek Harness](https://www.deepseek.com/harness/) (DSH), also install pnpm and DSH. Version `0.1.0-alpha.22` was tested with DSH `0.2.2-rc.5`. Open a second terminal in the repository directory and select your shell to install the package into the `web` profile.
 
 **Windows PowerShell**
 

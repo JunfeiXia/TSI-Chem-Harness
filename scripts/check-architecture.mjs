@@ -53,7 +53,14 @@ const entry = name => pkg.exports[name].replace(/^\.\//, '')
 assert.equal(entry('.'), 'src/dsh/index.mjs')
 assert.equal(entry('./replay'), 'src/replay.mjs')
 assert.equal(entry('./core'), 'src/index.mjs')
-assert.deepEqual(Object.keys(pkg.exports).sort(), ['.', './core', './package.json', './replay'])
+assert.equal(entry('./inspection'), 'src/inspection.mjs')
+for (const name of ['.', './core', './replay']) {
+  const visible = reachable(entry(name))
+  for (const file of ['src/inspection.mjs', 'src/inspection-audit.mjs', 'src/inspection-cli.mjs']) {
+    assert.ok(!visible.has(file), name + ' must not load the inspection adapter')
+  }
+}
+assert.deepEqual(Object.keys(pkg.exports).sort(), ['.', './core', './inspection', './package.json', './replay'])
 const pure = ['node:crypto', 'node:util']
 function check(name, allowed) {
   const closure = [...reachable(entry(name))]
@@ -69,6 +76,7 @@ function check(name, allowed) {
 }
 const dsh = check('.', [...pure, 'node:fs', 'node:path'])
 const replay = check('./replay', pure)
+const inspection = check('./inspection', [...pure, 'node:fs', 'node:path'])
 console.log(JSON.stringify({ contract: 'tsi.architecture-check/1', status: 'PASS', nodeModules: modules.length,
-  edges: [...graph.values()].reduce((n, deps) => n + deps.size, 0), cycles: 0, dsh, replay,
+  edges: [...graph.values()].reduce((n, deps) => n + deps.size, 0), cycles: 0, dsh, replay, inspection,
   authorized: false, humanEvaluation: null, simulatedReview: null }))

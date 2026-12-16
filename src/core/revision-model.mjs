@@ -4,12 +4,12 @@ import pkg from '../../package.json' with { type: 'json' }
 import schema from '../providers/intake.json' with { type: 'json' }
 import { reviewDossier } from '../intake.mjs'
 import { fingerprint } from './transfer.mjs'
+import { validHash, validId } from './project-fields.mjs'
 
 const contract = 'tsi.revision/1'
 export const maxBytes = 32 * 1024 * 1024
 export const encode = value => JSON.stringify(value) + '\n'
-export const validId = id => typeof id === 'string' && /^[A-Z]{1,4}[0-9]{1,8}$/.test(id)
-export const validHash = value => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value)
+export { validHash, validId }
 
 export function compatible(a, b) {
   const left = a.tables.scope[0]

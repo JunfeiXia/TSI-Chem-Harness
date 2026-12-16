@@ -2,6 +2,8 @@
 
 先读[框架现状与下一阶段建议](framework.md)，了解哪些检查可以共同运行、哪些仍限于各自的样例。下文记录各模块的实现契约与版次。
 
+[P6.1 设备检验证明](inspection.md)由宿主显式引入 `tsi-chem-harness/inspection`。外部读权与项目历史分开，读取前后按同一主体、项目快照、设备和计划时间核验授权。返回 `tsi.inspection-check/1`，每次审计以 `tsi.inspection-event/1` 追加。DSH、离库核验和核心总入口没有反向依赖。记录不改变 P5 的联审状态。
+
 [P5 整体验收与存储评估](acceptance.md)记录项目链、文件适配器与纯数据核验入口之间的依赖边界。`projectReports` 一次回放得到四份关联报告，`auditProjectStore` 检查项目链及引用的档案版本。集成方可单独从 `tsi-chem-harness/replay` 导入 `verifyTransferPackage`。
 
 [P5.4 变更影响分析](impact.md)从同一项目中按时间顺序选取两个中试版本，生成 `tsi.pilot-impact/1`。`synthetic-pilot-impact/1` 对照请求、交接依据、排程与工程档案。分别沿两版物料关系追踪直接及下游工序，避免把两版的边拼接成不存在的路径。`checks` 同时保留缺口变化和依据状态。不可比的两版分开列出检查。DSH 的 `tsi.impact-brief/1` 只提供公开案例摘要。

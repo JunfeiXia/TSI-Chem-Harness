@@ -2,6 +2,12 @@
 
 [English home](../.github/README.md) · [简体中文](getting-started.md) · [Tool examples](examples.md)
 
+## Check equipment inspection records
+
+From the package directory, run `npm run inspection -- demo ../proof-demo` with a new output directory. Open `results.json` there. The seven checks cover a valid match, a different project, an offline source, a conflicting version, a revoked grant, a replay of that grant's predecessor and a withdrawn certificate after access is restored. Verify the log with `npm run inspection -- verify ../proof-demo/audit`. Append a separately retained head hash to check for a missing or replaced tail.
+
+The host uses the [inspection subpath](inspection.md) with a trusted identity and a separate read-only provider. Only a current match returns a minimal projection. A failed check keeps the evidence pending. This synthetic exercise leaves the project untouched. It grants no operational approval and exposes no enterprise tools to DSH.
+
 ## Explore a fictional project
 
 Use Node.js 24.x (24.9 or later) and npm. From the directory containing `package.json`, run the following command.
@@ -57,7 +63,7 @@ The transfer file includes **all project snapshots through the end version**, ev
 
 ## Install in DeepSeek Harness
 
-Install DSH and pnpm first. Check `node -v`, `npm -v`, `pnpm -v` and `dsh --help`. Use the [installation commands](../.github/README.md#install-the-plugin) for your shell. The package for this version is `tsi-chem-harness-0.1.0-alpha.21.tgz`. If you already have the trusted archive, pass its absolute path directly to `dsh plugin --profile web add` with `--offline --ignore-scripts`.
+Install DSH and pnpm first. Check `node -v`, `npm -v`, `pnpm -v` and `dsh --help`. Use the [installation commands](../.github/README.md#install-the-plugin) for your shell. The package for this version is `tsi-chem-harness-0.1.0-alpha.22.tgz`. If you already have the trusted archive, pass its absolute path directly to `dsh plugin --profile web add` with `--offline --ignore-scripts`.
 
 1. Run `dsh plugin --profile web list --depth 0` and check the package name and version.
 2. Start or restart `dsh --profile web`. If using another profile, use its name for all three commands. Offline installation does not configure a model.

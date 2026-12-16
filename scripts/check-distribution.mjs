@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 const cwd = fileURLToPath(new URL('../', import.meta.url))
 process.chdir(cwd)
 const dist = [
+  'docs/inspection.md', 'src/inspection.mjs', 'src/inspection-audit.mjs', 'src/inspection-cli.mjs',
   'docs/acceptance.md', 'src/replay.mjs', 'src/harness.mjs',
   'src/core/revision-model.mjs', 'src/core/project-chain.mjs', 'src/core/transfer-model.mjs',
   'docs/impact.md', 'src/impact.mjs', 'src/core/pilot-impact.mjs', 'src/core/transfer-package.mjs',
@@ -77,6 +78,7 @@ const dist = [
 ]
 const repo = [...dist, '.gitattributes', '.gitignore', '.github/workflows/ci.yml',
   'scripts/test-automated.mjs', 'scripts/check-architecture.mjs', 'tools/evaluation/storage.mjs',
+  'test/inspection.test.mjs', 'test/inspection-audit.test.mjs',
   'test/acceptance.test.mjs', 'test/linked-ui.test.mjs',
   'test/impact.test.mjs', 'test/impact-ui.test.mjs',
   'test/pilot.test.mjs', 'test/pilot-ui.test.mjs',
