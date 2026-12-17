@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 const cwd = fileURLToPath(new URL('../', import.meta.url))
 process.chdir(cwd)
 const dist = [
+  'docs/storage.md', 'src/storage.mjs', 'src/storage-cli.mjs', 'src/storage/files.mjs', 'src/storage/sqlite.mjs',
   'docs/master-data.md', 'src/master-cli.mjs', 'src/master-data.mjs', 'src/master-example.mjs',
   'src/core/master-model.mjs', 'src/workbench/master-report.mjs',
   'docs/inspection.md', 'src/inspection.mjs', 'src/inspection-audit.mjs', 'src/inspection-cli.mjs',
@@ -79,6 +80,7 @@ const dist = [
   'src/dsh/index.mjs', 'src/index.mjs', 'src/providers/synthetic.mjs'
 ]
 const repo = [...dist, '.gitattributes', '.gitignore', '.github/workflows/ci.yml',
+  'test/storage.test.mjs', 'test/storage-sqlite.test.mjs', 'test/storage-fault.test.mjs', 'tools/evaluation/storage-bench.mjs',
   'scripts/test-automated.mjs', 'scripts/check-architecture.mjs', 'tools/evaluation/storage.mjs',
   'test/master-data.test.mjs', 'test/master-report.test.mjs',
   'test/inspection.test.mjs', 'test/inspection-audit.test.mjs',

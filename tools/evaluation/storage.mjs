@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// An isolated migration rehearsal. SQLite is an evaluation dependency only.
+// Isolated P5 project migration rehearsal, separate from the P6 master index.
 // No caller paths, network, customer records or production storage switches.
 import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync, statSync } from 'node:fs'

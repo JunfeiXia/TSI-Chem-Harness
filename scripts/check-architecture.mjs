@@ -66,14 +66,20 @@ for (const name of ['.', './core', './replay']) {
     assert.ok(!visible.has(file), name + ' must not load the inspection adapter')
   }
 }
-assert.deepEqual(Object.keys(pkg.exports).sort(), ['.', './core', './inspection', './master-data', './package.json', './replay'])
+assert.deepEqual(Object.keys(pkg.exports).sort(), ['.', './core', './inspection', './master-data', './package.json', './replay', './storage'])
+assert.equal(entry('./storage'), 'src/storage.mjs')
+for (const name of ['.', './core', './replay', './inspection', './master-data']) {
+  for (const file of reachable(entry(name))) {
+    assert.doesNotMatch(file, /^src\/storage[./]|^node:sqlite$/, name)
+  }
+}
 const pure = ['node:crypto', 'node:util']
 function check(name, allowed) {
   const closure = [...reachable(entry(name))]
   for (const file of closure) {
     if (file.startsWith('node:')) assert.ok(allowed.includes(file), name + ' → ' + file)
     else assert.doesNotMatch(file, /^(?:src\/(?:workbench\/|index\.mjs|core\/(?:projects|revisions|transfer-package|change-store)\.mjs))|-cli\.mjs$/, name)
-    if (name === './replay' || name === './master-data') {
+    if (['./replay', './master-data', './storage'].includes(name)) {
       assert.doesNotMatch(file, /^src\/(?:dsh|providers)\/.+\.mjs$|^templates\//, name)
     }
   }
@@ -83,7 +89,8 @@ function check(name, allowed) {
 const dsh = check('.', [...pure, 'node:fs', 'node:path'])
 const replay = check('./replay', pure)
 const master = check('./master-data', pure)
+const storage = check('./storage', [...pure, 'node:fs', 'node:path', 'node:sqlite'])
 const inspection = check('./inspection', [...pure, 'node:fs', 'node:path'])
 console.log(JSON.stringify({ contract: 'tsi.architecture-check/1', status: 'PASS', nodeModules: modules.length,
-  edges: [...graph.values()].reduce((n, deps) => n + deps.size, 0), cycles: 0, dsh, replay, inspection, master,
+  edges: [...graph.values()].reduce((n, deps) => n + deps.size, 0), cycles: 0, dsh, replay, inspection, master, storage,
   authorized: false, humanEvaluation: null, simulatedReview: null }))

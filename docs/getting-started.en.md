@@ -10,6 +10,20 @@ Run `npm run master -- demo ../master-demo` with a new directory, then open `../
 
 The [master data contract](master-data.md) accepts standardized exports representing ERP, MES, LIMS, ELN and QMS. The host supplies authorized inputs. No live system is connected. Identity lookup and lineage queries use a freshly compiled, immutable report. A successful data check never grants access to underlying evidence.
 
+## Store and restore master data
+
+With Node.js 24.9 or later in the 24.x line, use new directories on a trusted local disk that supports hard links. Run `npm run storage -- demo ../storage-demo` and retain the printed `before` and `after` digests separately. Replace `PIN` with `after` below. Compare the first query with the same command using `before`.
+
+```sh
+npm run storage -- get ../storage-demo PIN O3 O3/project/PJ4
+npm run storage -- trace ../storage-demo PIN O3 O3/material/M1
+npm run storage -- backup ../storage-demo PIN ../storage-backup
+npm run storage -- restore ../storage-backup PIN ../storage-copy
+npm run storage -- verify ../storage-copy PIN
+```
+
+PJ4 moves from `READY` to `NEEDS_REVIEW` in O3. The other tenant retains its original revision. The [local storage interface](storage.md) stores canonical synthetic inputs and a chain of manifests. Backups exclude SQLite. A restore regenerates indexes from the complete pinned source history. If only indexes were lost, run `npm run storage -- rebuild ../storage-demo PIN`. Preserve the original files and trusted digest if source verification fails. This opt-in module provides no live connector, authentication or approval.
+
 ## Check equipment inspection records
 
 From the package directory, run `npm run inspection -- demo ../proof-demo` with a new output directory. Open `results.json` there. The seven checks cover a valid match, a different project, an offline source, a conflicting version, a revoked grant, a replay of that grant's predecessor and a withdrawn certificate after access is restored. Verify the log with `npm run inspection -- verify ../proof-demo/audit`. Append a separately retained head hash to check for a missing or replaced tail.
@@ -71,7 +85,7 @@ The transfer file includes **all project snapshots through the end version**, ev
 
 ## Install in DeepSeek Harness
 
-Install DSH and pnpm first. Check `node -v`, `npm -v`, `pnpm -v` and `dsh --help`. Use the [installation commands](../.github/README.md#install-the-plugin) for your shell. The package for this version is `tsi-chem-harness-0.1.0-alpha.23.tgz`. If you already have the trusted archive, pass its absolute path directly to `dsh plugin --profile web add` with `--offline --ignore-scripts`.
+Install DSH and pnpm first. Check `node -v`, `npm -v`, `pnpm -v` and `dsh --help`. Use the [installation commands](../.github/README.md#install-the-plugin) for your shell. The package for this version is `tsi-chem-harness-0.1.0-alpha.24.tgz`. If you already have the trusted archive, pass its absolute path directly to `dsh plugin --profile web add` with `--offline --ignore-scripts`.
 
 1. Run `dsh plugin --profile web list --depth 0` and check the package name and version.
 2. Start or restart `dsh --profile web`. If using another profile, use its name for all three commands. Offline installation does not configure a model.

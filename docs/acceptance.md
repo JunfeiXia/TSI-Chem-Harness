@@ -21,7 +21,7 @@ npm run workbench
 
 | 命令 | 验收范围 |
 | --- | --- |
-| `npm run acceptance` | 研发链路、四报告关联、依赖检查、临时 SQLite 迁移演练 |
+| `npm run acceptance` | 研发链路、四报告关联、依赖检查、临时 SQLite 迁移演练及[主数据并发与恢复](storage.md) |
 | `npm run check:auto` | 自动回归、仓库与分发清单、模块依赖边界。另需 Python 3 |
 | `npm run architecture` | 解析运行时 Node 模块，检查循环、导入方向和包入口 |
 | `npm run storage-check` | 7、32、96 个项目版本，输出本机计时和文件大小。加 `-- --quick` 跑较小的 CI 样本 |

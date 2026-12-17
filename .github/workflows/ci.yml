@@ -18,7 +18,9 @@ jobs:
       - name: Automated regression and architecture boundaries
         run: npm run check:auto
       - name: Rehearse isolated storage round trip
-        run: npm run storage-check -- --quick
+        run: |
+          npm run storage-check -- --quick
+          npm run storage-bench
       - name: Recheck public evidence and blocking conditions
         run: |
           npm run --silent benchmark > "$RUNNER_TEMP/evidence.json"

@@ -69,7 +69,7 @@ function flatten(value) {
   return { contract: 'tsi.master-input/1', synthetic, asOf, mappings, records }
 }
 
-export function normalizeInput(value) {
+export function masterRows(value) {
   const input = fields(flatten(value), 'contract synthetic asOf mappings records')
   requireShape(input.contract === 'tsi.master-input/1' && input.synthetic === true && day(input.asOf))
   let links = 0
@@ -90,6 +90,14 @@ export function normalizeInput(value) {
     return r
   })
   requireShape(records.length + mappings.length > 0)
+  return { contract: input.contract, synthetic: true, asOf: input.asOf, mappings, records }
+}
+
+export const masterBatches = inputs => table(inputs, 1000, masterRows)
+
+export function normalizeInput(value) {
+  const input = masterRows(value)
+  const { mappings, records } = input
   // Preserve duplicate multiplicity in the input digest without counting
   // the same business fact twice. Array order is never a tiebreaker.
   const groups = new Map()
